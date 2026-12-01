@@ -187,6 +187,12 @@ function veBaoXuatXong(d) {
   // xuất xong cũng hiện ra dòng "Đã xuất xong tệp âm thanh".
   const nhe = !d.thoiLuong && !d.dungLuong;
   return `<div class="bao" id="baoXuat">
+    <div class="bao__dau">
+      <svg class="bao__logo" width="16" height="16" aria-hidden="true"><use href="#i-hieu"/></svg>
+      <span>Giọng Việt</span>
+      <button class="bao__x" id="bDongX" title="Đóng" aria-label="Đóng thông báo"
+        ><svg width="10" height="10" aria-hidden="true"><use href="#i-dong"/></svg></button>
+    </div>
     <div class="bao__ten">${e(d.tieuDe || 'Đã xuất xong tệp âm thanh')}</div>
     <div class="bao__noi">${nhe ? e(d.ten)
       : `${e(d.ten)} · ${e(d.thoiLuong)} · ${e(d.dungLuong)}<br>Lưu tại: ${e(d.thuMuc)}`}</div>
