@@ -1,11 +1,26 @@
-/* Màn hình 2 — Soát văn bản.
-   Phủ lên phần GIỮA của màn chính; cột trái và cột phải vẫn thấy nhưng mờ đi,
-   để người dùng biết mình vẫn đang ở trong cùng một cửa sổ. */
+/* Soát văn bản: bảng kết quả nằm DƯỚI vùng đọc, trong cùng cột giữa. */
 
+.cot-giua { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.cot-giua > .doc { min-height: 0; }
+
+/* Cửa sổ thấp thì bảng nhường chỗ: vùng đọc mà chỉ còn một hai dòng là mất
+   đúng thứ bảng này sinh ra để soi. Cột trong bảng xếp theo bề rộng của CHÍNH
+   bảng, vì hai cột hai bên chiếm bao nhiêu là tuỳ người dùng. */
 .soat {
-  flex: 1; min-width: 0; display: flex; flex-direction: column;
-  background: var(--bg); overflow: hidden;
+  flex: none; height: min(300px, 40vh); min-width: 0; display: flex; flex-direction: column;
+  background: var(--layer); border: 1px solid var(--stroke); border-radius: 8px;
+  overflow: hidden; container-type: inline-size;
 }
+.soat__ten { flex: none; font-size: 14px; font-weight: 600; margin-right: 4px; }
+.soat__chi { font-size: 14px; color: var(--txt3); }
+.soat__dong { flex: none; min-width: 44px; }
+.soat__nut { min-height: 44px; flex: none; }
+.soat__dau .soat__boloc { height: 44px; border-radius: 22px; font-size: 14px; }
+.soat__thanh .soat__phu {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.soat__thanh .soat__tab { flex: none; }
+.soat > .soat__trong { flex-direction: column; gap: 8px; min-height: 0; padding: 12px; overflow: hidden; }
 
 .soat__thanh {
   height: 42px; flex: none; display: flex; align-items: center; gap: 8px;
@@ -88,6 +103,52 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
+/* Bảng ở cột giữa hẹp hơn cả cửa sổ: cột Đề xuất xuống dưới câu cảnh báo, và
+   ô nút rộng đúng bằng các nút trong nó — bó cứng 140px là nút tràn đè lên chữ. */
+.soat__hang--cot {
+  display: grid; align-items: center; column-gap: 0;
+  grid-template-columns: 52px 140px minmax(0, 1fr) auto;
+}
+.soat__hang--cot > * { width: auto; }
+/* Lớp "chon" của ô chọn giọng khoá cứng chiều cao và chêm đệm, viền; hàng đang
+   chọn ở đây dính phải là chữ đè lên hàng dưới. */
+.cot-giua .soat__hang.chon { height: auto; padding: 6px 12px; border-width: 0 0 1px; border-radius: 0; }
+.soat__hang--cot .soat__c1 { grid-area: 1 / 1 / 3 / 2; }
+.soat__hang--cot .soat__c2 { grid-area: 1 / 2 / 3 / 3; }
+.soat__hang--cot .soat__c3 { grid-area: 1 / 3; }
+.soat__hang--cot .soat__c4 { grid-area: 2 / 3; }
+.soat__hang--cot .soat__c5 { grid-area: 1 / 4 / 3 / 5; }
+@container (max-width: 620px) {
+  .soat__hang--cot { grid-template-columns: 44px minmax(0, 1fr) auto; row-gap: 2px; }
+  .soat__hang--cot .soat__c1 { grid-area: 1 / 1 / 5 / 2; }
+  .soat__hang--cot .soat__c2 { grid-area: 1 / 2; }
+  .soat__hang--cot .soat__c3 { grid-area: 2 / 2 / 3 / 4; }
+  .soat__hang--cot .soat__c4 { grid-area: 3 / 2 / 4 / 4; }
+  .soat__hang--cot .soat__c5 { grid-area: 1 / 3; }
+  .soat__hang--cot.soat__hang--dau { display: none; }
+  .soat__chi { display: none; }
+}
+@container (min-width: 1180px) {
+  .soat__hang--cot { grid-template-columns: 64px 140px minmax(0, 1fr) 280px minmax(140px, 310px); }
+  .soat__hang--cot .soat__c1 { grid-area: 1 / 1; }
+  .soat__hang--cot .soat__c2 { grid-area: 1 / 2; }
+  .soat__hang--cot .soat__c4 { grid-area: 1 / 4; }
+  .soat__hang--cot .soat__c5 { grid-area: 1 / 5; }
+}
+@container (max-width: 1179px) {
+  .soat__hang--cot.soat__hang--dau .soat__c4 { display: none; }
+}
+
+/* Nút đang bật trên thanh công cụ, lúc bảng mở */
+.nut.dang-bat { background: var(--acc-soft); border: 1px solid var(--acc);
+                color: var(--acc); font-weight: 600; }
+
+/* Nhãn loại ở cuối dòng trong vùng đọc */
+.doan__loai { margin-left: 8px; font-size: 14px; user-select: none; text-align: right;
+               flex: none; max-width: 140px; }
+.doan__loai--err { color: var(--err); }
+.doan__loai--warn { color: var(--warn); }
+
 /* Bảng hai cột của tab 2 */
 .soat__d1 { flex: none; width: 44px; color: var(--txt3); }
 .soat__d2, .soat__d3 { flex: 1; min-width: 0; }
@@ -168,15 +229,3 @@
   .soat__tab, .soat__chip { transition: none; }
 }
 
-/* Cửa sổ hẹp: giấu cột phải khi đang ở màn phụ.
-   Bảng Soát cần chừng 660 px cho năm cột; cộng cột trái 240 và cột phải 300
-   là quá 1200 px. Màn phụ không dùng đến cột phải (giọng, thanh điều chỉnh)
-   nên nhường chỗ cho bảng, thay vì bắt người dùng cuộn ngang - cuộn ngang là
-   thứ người lớn tuổi gần như không bao giờ tìm ra. */
-@media (max-width: 1200px) {
-  .thanchinh--phu .phai { display: none; }
-}
-@media (max-width: 980px) {
-  .thanchinh--phu .trai { display: none; }
-  .soat__c4 { display: none; }        /* cột Đề xuất nhường chỗ trước tiên */
-}

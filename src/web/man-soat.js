@@ -1,9 +1,7 @@
 /* Giọng Việt — Màn hình 2: Soát văn bản.
 
-   Là một chế độ PHỦ LÊN màn chính: cột trái và cột phải vẫn thấy nhưng mờ đi,
-   phần giữa thay bằng nội dung màn này. Không phải một trang riêng — người
-   lớn tuổi mà bị nhảy sang màn hoàn toàn khác thì mất phương hướng, không biết
-   đường quay lại.
+   Là một BẢNG mở thêm ở dưới vùng đọc, không phải một màn riêng: văn bản ở trên
+   còn nguyên, bấm một dòng trong bảng thì đoạn ấy ở trên sáng lên.
 
    Hai tab:
      1. Chỗ cần chú ý          — những chỗ máy sẽ đọc sai
@@ -26,6 +24,9 @@ const TEN_LOAI_SOAT = {
   kytu: 'Ký tự lạ',
   tien: 'Số tiền không hiểu',
   trung: 'Tên trùng',
+  ngay: 'Ngày tháng',
+  gio: 'Giờ',
+  doandai: 'Đoạn dài',
 };
 
 /* Hành động ứng với từng loại. Chỉ để đúng những nút LÀM ĐƯỢC THẬT:
@@ -45,17 +46,93 @@ const HANH_DONG_SOAT = {
    đè lên nhau, bỏ qua chữ này thì chữ kia biến mất theo. */
 const khoaVanDe = (v) => `${v.loai}|${v.tu || ''}|${v.doan || 0}`;
 
-function veManSoat(S, D) {
+/** Những chỗ CÒN LẠI sau khi bỏ qua, và số đếm dùng chung cho bảng lẫn thẻ bên phải. */
+function tomTatSoat(S, D) {
+  const ds = ((D || {}).chuY || {}).vanDe || [];
+  const boQua = S.soatBoQua || {};
+  const conLai = ds.filter((v) => !boQua[khoaVanDe(v)]);
+  const loai = [];
+  conLai.forEach((v) => {
+    let l = loai.find((x) => x.ma === v.loai);
+    if (!l) loai.push(l = { ma: v.loai, ten: TEN_LOAI_SOAT[v.loai] || v.loai, dem: 0, nang: false });
+    l.dem += 1;
+    l.nang = l.nang || v.muc === 'nang';
+  });
+  const nang = conLai.filter((v) => v.muc === 'nang').length;
+  return { conLai, loai, nang, nhe: conLai.length - nang };
+}
+
+/* Gạch sóng dưới những chữ cần chú ý trong một câu.
+
+   Dò trên chữ GỐC rồi mới thoát ký tự từng khúc. Dò trên chuỗi đã thoát thì chữ
+   "amp" khớp vào giữa "&amp;" và câu của người dùng vỡ ra. Ranh từ tự kiểm vì
+   \b của JavaScript không biết chữ có dấu: "XKLĐ" với nó kết thúc ở chữ L. */
+const LA_CHU_SOAT = /[0-9A-Za-zÀ-ỹĐđ]/;
+
+function danhDauChu(chu, muc) {
+  const s = String(chu || '');
+  const ds = (muc || []).filter((m) => m.chu);
+  let ra = '';
+  let dau = 0;
+  for (let i = 0; i < s.length;) {
+    const m = ds.filter((x) => s.startsWith(x.chu, i)
+        && !(LA_CHU_SOAT.test(x.chu[0]) && i > 0 && LA_CHU_SOAT.test(s[i - 1]))
+        && !(LA_CHU_SOAT.test(x.chu[x.chu.length - 1])
+             && LA_CHU_SOAT.test(s[i + x.chu.length] || '')))
+      .sort((a, b) => b.chu.length - a.chu.length)[0];
+    if (!m) { i += 1; continue; }
+    ra += esc(s.slice(dau, i))
+      + `<span class="soat-wavy-${m.nang ? 'err' : 'warn'}">${esc(m.chu)}</span>`;
+    i += m.chu.length;
+    dau = i;
+  }
+  return ra + esc(s.slice(dau));
+}
+
+/** Đoạn n có gì cần chú ý: chữ nào phải gạch, và nhãn loại ở cuối dòng.
+
+    Chữ viết tắt thì gạch ở MỌI đoạn có nó: bảng gộp mỗi chữ thành một mục và chỉ
+    ghi đoạn đầu tiên, mà đoạn nào có chữ ấy thì máy cũng đọc sai. */
+function dauSoatCuaDoan(conLai, n, chu) {
+  const cua = conLai.filter((v) => v.doan === n
+    // Hỏi có-mặt trước: 1.500 đoạn × 300 chữ mà dò từng ký tự là treo 18 giây mỗi lần vẽ.
+    || (v.loai === 'viettat' && String(chu).includes(v.tu)
+        && danhDauChu(chu, [{ chu: v.tu }]).includes('soat-wavy')));
+  const muc = cua.flatMap((v) => (v.danhDau || (v.tu ? [v.tu] : []))
+    .map((c) => ({ chu: c, nang: v.muc === 'nang' })));
+  const ten = [...new Set(cua.map((v) => TEN_LOAI_SOAT[v.loai] || v.loai))].join(' · ');
+  const nang = cua.some((v) => v.muc === 'nang');
+  return {
+    muc,
+    nhan: ten ? `<span class="doan__loai doan__loai--${nang ? 'err' : 'warn'}"
+      contenteditable="false">${esc(ten)}</span>` : '',
+  };
+}
+
+const NUT_DONG_SOAT = `<button class="nut soat__dong" data-lenh="Đóng soát"
+  title="Đóng bảng kết quả soát">Xong</button>`;
+
+/* `hong` là lần soát gần nhất của chính văn bản này không xong. Không có kết quả
+   mà không hỏng thì là đang soát. */
+function veManSoat(S, D, hong = false, coChu = true) {
   if (!D) {
-    return `<div class="soat"><div class="soat__trong">
-      Chưa soát được. Hãy mở một tệp hoặc dán văn bản trước.</div></div>`;
+    const cau = !coChu ? 'Chưa có văn bản nào để soát. Hãy mở một tệp hoặc dán văn bản trước.'
+      : hong ? 'Chưa soát được văn bản này. Văn bản của bạn vẫn còn nguyên.'
+             : 'Văn bản vừa thay đổi, đang chờ soát lại…';
+    return `<div class="soat">
+      <div class="soat__thanh"><span class="soat__ten">Kết quả soát</span>
+        <span class="soat__phu"></span>${NUT_DONG_SOAT}</div>
+      <div class="soat__trong"><span>${cau}</span>${coChu
+        ? '<button class="nut nut--vien soat__nut" data-lenh="Soát lại">Soát lại</button>' : ''}</div>
+    </div>`;
   }
   const tab = S.soatTab === 'chuanhoa' ? 'chuanhoa' : 'chuy';
   const cy = D.chuY || {};
   const ch = D.chuanHoa || {};
+  const tt = tomTatSoat(S, D);
   const phu = tab === 'chuy'
     ? (cy.trong ? 'Chưa có văn bản để soát'
-                : `${(cy.nang || 0) + (cy.nhe || 0)} chỗ cần chú ý · ${esc(cy.moTa || '')}`)
+                : `${tt.conLai.length} chỗ cần chú ý · ${tt.nang} lỗi nên sửa trước khi xuất`)
     : esc(ch.tomTat || '');
 
   return `<div class="soat">
@@ -65,7 +142,7 @@ function veManSoat(S, D) {
       <button class="soat__tab${tab === 'chuanhoa' ? ' mo' : ''}" data-soattab="chuanhoa">
         Văn bản sau chuẩn hoá</button>
       <span class="soat__phu">${phu}</span>
-      <button class="nut" data-lenh="Đóng soát">Xong</button>
+      ${NUT_DONG_SOAT}
     </div>
     ${tab === 'chuy' ? veSoatChuY(S, cy) : veSoatChuanHoa(S, D)}
   </div>`;
@@ -89,7 +166,9 @@ function veSoatChuY(S, cy) {
   const boQua = S.soatBoQua || {};
   const conLai = ds.filter((v) => !boQua[khoaVanDe(v)]);
   const soBoQua = ds.length - conLai.length;
-  const hien = conLai.filter((v) => loc === 'tatca' || v.muc === loc);
+  const locLoai = S.soatLoai || '';
+  const hien = conLai.filter((v) => (loc === 'tatca' || v.muc === loc)
+    && (!locLoai || v.loai === locLoai));
   const coKytuLa = conLai.some((v) => v.loai === 'kytu');
 
   const dem = {
@@ -120,6 +199,9 @@ function veSoatChuY(S, cy) {
           ${c.cham ? `<span class="cham cham--${c.cham}"></span>` : ''}
           ${c.ten} (${dem[c.ma]})
         </button>`).join('')}
+      ${locLoai ? `<button class="soat__chip soat__boloc mo" data-soatloai="" title="Bỏ lọc theo loại">
+          ${esc(TEN_LOAI_SOAT[locLoai] || locLoai)} ✕</button>` : ''}
+      <span class="soat__chi">Bấm một dòng để nhảy tới đoạn tương ứng</span>
       <span class="soat__dauphai">
         ${nutHoanLai}
         ${coKytuLa ? `<button class="nut nut--vien" data-soatlamsach="kytu" title="Tự động xoá toàn bộ ký tự lạ trong cả bài">Làm sạch ký tự lạ</button>` : ''}
@@ -129,7 +211,7 @@ function veSoatChuY(S, cy) {
       </span>
     </div>
     <div class="soat__bang">
-      <div class="soat__hang soat__hang--dau">
+      <div class="soat__hang soat__hang--dau soat__hang--cot">
         <span class="soat__c1">Đoạn</span>
         <span class="soat__c2">Loại</span>
         <span class="soat__c3">Nội dung cảnh báo</span>
@@ -137,20 +219,21 @@ function veSoatChuY(S, cy) {
         <span class="soat__c5">Hành động</span>
       </div>
       ${hien.map((v) => veHangSoat(S, v)).join('')
-        || '<div class="soat__trong">Không có mục nào ở nhóm này.</div>'}
+        || '<div class="soat__trong">Không có cảnh báo nào thuộc nhóm này.</div>'}
     </div>`;
 }
 
 function veHangSoat(S, v) {
   const chon = v.doan === S.sel ? ' chon' : '';
   const viKhoa = typeof lyDoKhoa === 'function' ? lyDoKhoa(S) : '';
-  return `<div class="soat__hang${chon}" data-soatdoan="${v.doan}">
+  return `<div class="soat__hang soat__hang--cot${chon}" data-soatdoan="${v.doan}">
     <span class="soat__c1">${v.doan || '—'}</span>
     <span class="soat__c2">
       <span class="cham cham--${v.muc === 'nang' ? 'err' : 'warn'}"></span>
       ${esc(TEN_LOAI_SOAT[v.loai] || v.loai)}</span>
-    <span class="soat__c3">${esc(v.tieuDe || '')}</span>
-    <span class="soat__c4">${esc(v.chiTiet || '')}</span>
+    <span class="soat__c3" title="${esc(v.tieuDe || '')}">${esc(v.tieuDe || '')}</span>
+    <span class="soat__c4" title="${esc(v.chiTiet || '')}">
+      ${esc(v.deXuat || v.chiTiet || '')}</span>
     <span class="soat__c5">
       ${v.loai === 'viettat' ? `<button class="nut nut--vien soat__btn-daytu" data-soatthem="${esc(v.tu || '')}">Dạy phát âm</button>` : ''}
       ${v.loai === 'kytu' ? `<button class="nut nut--vien soat__btn-lamsach" data-soatxoa-kytu="${v.doan}">Làm sạch</button>` : ''}
@@ -191,7 +274,8 @@ function veSoatChuanHoa(S, D) {
           <span class="soat__d1">${d.doan}</span>
           <span class="soat__d2">${esc(d.goc)}</span>
           <span class="soat__d3${d.doi ? '' : ' mo-nhat'}">${
-            d.doi ? `<mark>${esc(d.doc)}</mark>` : esc(d.doc || d.goc)}</span>
+            !d.doi ? esc(d.doc || d.goc)
+              : (d.phan && d.phan.length ? d.phan : [[d.doc, true]]).map(vePhanDoi).join('')}</span>
         </div>`).join('')}
     </div>
     <div class="soat__chan">
@@ -208,6 +292,10 @@ function veSoatChuanHoa(S, D) {
     </div>`;
 }
 
+/* Khoảng trắng cuối khúc để NGOÀI vệt tô, không thì vệt loang sang chữ sau. */
+const vePhanDoi = ([chu, doi]) => (!doi ? esc(chu)
+  : `<mark>${esc(chu.trimEnd())}</mark>${chu.slice(chu.trimEnd().length)}`);
+
 /* Chip quy tắc: bấm được KHI VÀ CHỈ KHI có công tắc thật bên cấu hình.
    `doiDuoc` do Python quyết (soat_moi.QUY_TAC) — engine chuẩn hoá ngày tháng
    và dấu câu lặp không qua công tắc nào, nên hai cái đó chỉ hiện con số. */
@@ -223,5 +311,5 @@ function veChipQuyTac(q) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { veManSoat, LOC_SOAT, TEN_LOAI_SOAT, HANH_DONG_SOAT };
+  module.exports = { veManSoat, tomTatSoat, danhDauChu, LOC_SOAT, TEN_LOAI_SOAT, HANH_DONG_SOAT };
 }

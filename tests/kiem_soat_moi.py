@@ -135,6 +135,73 @@ ok(trong["chuY"]["trong"] is True, "co co 'trong'")
 ok(not trong["chuY"]["vanDe"], "khong bia ra van de nao")
 ok(not trong["chuanHoa"]["dong"], "tab 2 cung rong")
 
+
+def soat_cau(*cau):
+    api.moi_dat_doan([{"kieu": "body", "chu": c} for c in cau])
+    return api.moi_soat()
+
+
+def loai_cua(*cau):
+    return [(v["loai"], v["doan"], v["tu"]) for v in soat_cau(*cau)["chuY"]["vanDe"]]
+
+
+print("\n--- J. Ngay, gio: chi bao cai may DOC SAI THAT ---")
+d = soat_cau("Hạn cuối 05-10-2026.")
+ok("tháng" not in d["chuanHoa"]["dong"][0]["doc"],
+   "can cu: may khong doc ra ngay thang", d["chuanHoa"]["dong"][0]["doc"])
+ok([(v["loai"], v["tu"]) for v in d["chuY"]["vanDe"]] == [("ngay", "05-10-2026")],
+   "nen co canh bao ngay thang")
+moi = d["chuY"]["vanDe"][0]["deXuat"]
+ok("05/10/2026" in moi and "tháng 10" in soat_cau("Hạn cuối 05/10/2026.")
+   ["chuanHoa"]["dong"][0]["doc"], "va viet theo de xuat thi may doc dung", moi)
+d = soat_cau("Họp lúc 9g30.")
+ok("giờ" not in d["chuanHoa"]["dong"][0]["doc"], "can cu: 9g30 may khong doc ra gio",
+   d["chuanHoa"]["dong"][0]["doc"])
+ok([v["loai"] for v in d["chuY"]["vanDe"]] == ["gio"], "nen co canh bao gio")
+ok("9 giờ 30" in soat_cau("Họp lúc 9h30.")["chuanHoa"]["dong"][0]["doc"],
+   "va viet theo de xuat thi may doc dung")
+for cau in ["Nghỉ từ 31/8/2026 đến 2/9.", "Họp lúc 8h30.", "Gọi 0912 345 678 hoặc 1900 6868.",
+            "Cân 20g đường, 500g bột.", "Mã 12-34-5678-9."]:
+    ok(loai_cua(cau) == [], f"may doc dung hoac khong phai ngay gio, im lang: {cau}", loai_cua(cau))
+ok([v["muc"] for v in soat_cau("Họp ngày 05-10-2026.")["chuY"]["vanDe"]] == ["nang"],
+   "ngay doc sai la LOI, khong phai canh bao")
+for cau in ("Mã 45-13-2026.", "Hẹn lúc 25g30.", "Hẹn lúc 9g75."):
+    ok(loai_cua(cau) == [], f"khong the la ngay gio thi im lang: {cau}", loai_cua(cau))
+ok(loai_cua("Ngày 32/13/2026.") == [("ngay", 1, "32/13/2026")], "ngay khong co that thi bao")
+
+print("\n--- K. Doan dai: chi bao khi may phai ngat GIUA cau ---")
+dai = "Câu này không có dấu chấm nào cả " * 12
+ok([x[0] for x in loai_cua(dai)] == ["doandai"], "cau qua dai thi bao")
+ngan = "Một câu ngắn gọn gàng. " * 30
+ok(loai_cua(ngan) == [], "doan dai ma cau ngan thi KHONG bao", len(ngan))
+
+print("\n--- L. De xuat ngan, va chu can gach chan ---")
+d = soat_cau("Tổ XKLĐ họp.", "Xin ☎ và ✓ ngay.", "Gặp XKLĐ lần nữa.")
+v = {x["loai"]: x for x in d["chuY"]["vanDe"]}
+ok(all(len(x["deXuat"]) <= 40 for x in d["chuY"]["vanDe"]), "cot De xuat ngan gon",
+   [x["deXuat"] for x in d["chuY"]["vanDe"]])
+ok("2 đoạn" in v["viettat"]["deXuat"] and v["viettat"]["danhDau"] == ["XKLĐ"],
+   "viet tat: noi co o may doan")
+ok(v["kytu"]["danhDau"] == ["☎", "✓"], "ky tu la: biet dung nhung ky tu nao", v["kytu"]["danhDau"])
+ok(not any("òng " in x["chiTiet"] + x["tieuDe"] for x in d["chuY"]["vanDe"]),
+   "goi la DOAN, khong goi la dong", [x["chiTiet"] for x in d["chuY"]["vanDe"]])
+
+print("\n--- M. Chi danh dau PHAN doi ---")
+d = soat_cau("Kính gửi UBND xã, họp ngày 2/9.", "Không có gì đổi.")["chuanHoa"]["dong"]
+ok("".join(c for c, _ in d[0]["phan"]) == d[0]["doc"], "ghep lai ra dung chuoi may doc")
+doi = "".join(c for c, x in d[0]["phan"] if x)
+ok("Ủy ban nhân dân" in doi and "Kính gửi" not in doi and "họp" not in doi,
+   "chi phan doi duoc danh dau", doi)
+ok(d[1]["phan"] == [], "khong doi thi khong co gi de danh dau")
+
+print("\n--- N. Dang nghe rieng mot doan van so duoc ca bai ---")
+api.moi_dat_doan([{"kieu": "body", "chu": "Câu một."}, {"kieu": "body", "chu": "Câu hai."}])
+api._playlist, api._doan_cua_mau = api._dung_playlist([2])
+api._nghe_rieng = True
+ok([x["doc"] for x in api.moi_soat()["chuanHoa"]["dong"]] == ["Câu một.", "Câu hai."],
+   "doan khong nghe khong bi hien thanh chuoi rong")
+ok(len(api._playlist) == 1, "va khong dung toi thu dang phat")
+
 api._huy_hen_nap_truoc()
 api._don_dep()
 print(f"\n{'XANH — khớp hết' if loi == 0 else f'ĐỎ — {loi} chỗ lệch'}")
