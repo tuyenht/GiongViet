@@ -65,10 +65,12 @@ ok("'Thẻ cảm xúc'" in khoi_lenh, "co lenh mo menu the")
 ok("tags: true" in JS, "lenh ay BAT S.tags — truoc day khong noi nao bat len")
 ok("S.tags ? veMenuThe()" in JS, "S.tags dung de ve menu the")
 
-print("\n--- E. Sau muc da go thi phai go HAN, khong con nam trong menu ---")
-for ten in ["Hoàn tác", "Làm lại", "Cắt", "Sao chép", "Khoảng lặng 1 giây",
-            "Ngắt đoạn"]:
-    ok(ten not in [n for n, _ in muc], f"'{ten}' khong con trong menu")
+print("\n--- E. Nam muc sua chu phai SONG va noi vao lenh that; con lai van xam ---")
+for ten in ["Hoàn tác", "Làm lại", "Cắt", "Sao chép", "Dán", "Ngắt đoạn"]:
+    ok(ten in [n for n, _ in muc] and ten in co_lenh, f"'{ten}' bam duoc va co lenh")
+for ten in ["Khoảng lặng 1 giây", "Kiểm tra bản cập nhật",
+            "Gửi phản hồi cho nhà phát triển", "Toàn màn hình"]:
+    ok(ten not in [n for n, _ in muc], f"'{ten}' chua lam thi khong duoc bam")
 
 print("\n--- F. Ba muc Tro giup mo duoc hop thoai that ---")
 for ten in ["Hướng dẫn nhanh", "Danh sách phím tắt", "Giới thiệu Giọng Việt"]:

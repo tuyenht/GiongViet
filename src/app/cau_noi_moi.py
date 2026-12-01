@@ -838,6 +838,10 @@ class ApiMoi(Api):
         return {"ten": "Văn bản đã dán", "duongDan": "",
                 "doan": van_ban_thanh_doan(text)}
 
+    def moi_doc_bang_tam(self):
+        """Chữ đang nằm trong bộ nhớ tạm, cho mục Dán ở menu Chỉnh sửa."""
+        return he_thong.doc_clipboard() or ""
+
     def moi_mo_tep(self):
         """Mở hộp thoại chọn tệp, đọc .txt / .md / .csv / .docx / .xlsx."""
         chon = self._window.create_file_dialog(
