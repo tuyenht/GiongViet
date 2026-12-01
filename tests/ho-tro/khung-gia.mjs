@@ -123,6 +123,8 @@ export function dungKhung() {
       k.chay("moHinh.trangThai = 'san_sang'");
     },
     tatPython() { ctx.pywebview = null; ctx.window.pywebview = null; },
+    /** Chạy những việc sản phẩm đã hẹn giờ (setTimeout), theo thứ tự hẹn. */
+    chayHen: async () => { for (const f of hen.splice(0)) await f(); },
     daGoi: (ten) => k.goi.filter((x) => x[0] === ten),
     /** Trả true nếu sản phẩm chặn hành vi mặc định của phím. */
     phim(key, them = {}, tai = null) {
