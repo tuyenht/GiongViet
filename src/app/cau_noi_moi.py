@@ -1545,7 +1545,12 @@ class ApiMoi(Api):
     def moi_soat(self):
         """Số liệu cho màn hình 2. Soát lại mỗi lần mở - văn bản có thể vừa
         được sửa bằng Tìm-thay-thế."""
-        return soat_moi.du_lieu(self._doan, self._playlist, self._doan_cua_mau,
+        # Đang nghe riêng một đoạn thì _playlist chỉ còn đoạn ấy: so cả bài với
+        # nó là mọi đoạn khác hiện ra "máy đọc thành" chuỗi rỗng.
+        playlist, ban_do = self._playlist, self._doan_cua_mau
+        if self._nghe_rieng and self._loai_tai_lieu == "vanban":
+            playlist, ban_do = self._dung_playlist(range(1, len(self._doan) + 1))
+        return soat_moi.du_lieu(self._doan, playlist, ban_do,
                                 self._tudien, self._cfg)
 
     def moi_dat_quy_tac(self, khoa, bat):
