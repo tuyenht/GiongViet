@@ -610,7 +610,10 @@ def doc_cau_hinh(tep_cfg=None) -> dict:
     cfg = configparser.ConfigParser(interpolation=None)
     if tep_cfg and Path(tep_cfg).exists():
         cfg.read(str(tep_cfg), encoding="utf-8")
-    elif CONFIG_FILE.exists():
+    else:
+        # KHÔNG đòi tệp rời phải còn trên đĩa: thiết lập nằm trong kho, tệp
+        # cauhinh.ini đã bị dời đi lúc khởi động. doc_tep_cau_hinh tự đọc kho
+        # trước rồi mới lùi về tệp rời, không có cả hai thì trả chuỗi rỗng.
         noi_dung = doc_tep_cau_hinh(CONFIG_FILE)
         if noi_dung:
             try:
@@ -646,13 +649,21 @@ def doc_cau_hinh(tep_cfg=None) -> dict:
     else:
         ffplay_path = lay_duong_dan_ffplay()
 
-    phong_cach = cfg.get("Giọng Việt", "phong_cach", fallback=PHONG_CACH_MAC_DINH)
+    # save_config ghi mục [GiongDoc] — đọc đúng mục ấy. Mục [Giọng Việt] chỉ
+    # còn là đường lùi cho bản ghi cũ lỡ mang tên kia.
+    def get_giong(key, default):
+        for muc in ("GiongDoc", "Giọng Việt"):
+            gia_tri = cfg.get(muc, key, fallback=None)
+            if gia_tri is not None:
+                return gia_tri
+        return default
+
+    phong_cach = get_giong("phong_cach", PHONG_CACH_MAC_DINH)
     if phong_cach not in PHONG_CACH:
         phong_cach = PHONG_CACH_MAC_DINH
 
     return {
-        "vieneu_voice_id": cfg.get("Giọng Việt", "vieneu_voice_id",
-                                   fallback="").strip(),
+        "vieneu_voice_id": get_giong("vieneu_voice_id", "").strip(),
         "phong_cach": phong_cach,
         "nghi_nguoi": max(0.0, get_float("DocLienTuc", "nghi_giua_nguoi", 1.3)),
         "nghi_nhom": max(0.0, get_float("DocLienTuc", "nghi_giua_nhom", 2.5)),

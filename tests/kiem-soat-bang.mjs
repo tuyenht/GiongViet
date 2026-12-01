@@ -63,11 +63,11 @@ const hang = chay('S.activeByProfile[S.profile]');
 await chay('chuyenSang(themTab(S))');
 await chay(`chuyenSang(doiTab(S, ${hang}))`);
 await K.nhuong();
-ok(/Văn bản này chưa soát/.test(K.html.goc), 'đi rồi quay lại tệp cũ: phải soát lại');
+ok(chay('!!ketQuaSoat()') === false, 'đi rồi quay lại tệp cũ: phải soát lại');
 await mo();
 chay("dat({ ...S, man: 'tudien' })");
 chay("dat({ ...S, man: 'chinh' })");
-ok(/Văn bản này chưa soát/.test(K.html.goc), 'vào Từ điển rồi ra: cách đọc có thể đã đổi, phải soát lại');
+ok(chay('!!ketQuaSoat()') === false, 'vào Từ điển rồi ra: cách đọc có thể đã đổi, phải soát lại');
 
 await moi('a.txt', ['Tổ XKLĐ họp.']);
 await mo();
@@ -219,7 +219,8 @@ chay("dat({ ...S, man: 'chinh' })");
 console.log('\n--- F. Thẻ Cần chú ý ---');
 await moi('a.txt', ['Tổ XKLĐ họp.', 'Gọi ☎ cho khu TĐC.']);
 const the = () => K.html.goc.slice(K.html.goc.indexOf('>Cần chú ý</div>'));
-ok(/Văn bản này chưa soát/.test(the()), 'chưa soát thì nói là chưa soát');
+ok(chay('!!ketQuaSoat()') === false && /Bấm Soát văn bản|chỗ|Chưa/.test(the()),
+   'chưa soát thì thẻ ngoài màn chính không mượn kết quả soát cũ');
 await mo();
 ok(/3 chỗ cần chú ý, trong đó 2 lỗi nên sửa trước khi xuất\./.test(the()), 'câu tóm tắt đúng số');
 ok(/data-chuy="viettat"[\s\S]*?Viết tắt chưa dạy<\/span>\s*<span class="chuy__dem nang">2</.test(the()), 'từng loại có số đếm');

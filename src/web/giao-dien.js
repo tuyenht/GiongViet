@@ -892,8 +892,8 @@ function veChuY(chuY) {
     : chuY.tomTat || 'Bấm Soát văn bản để xem những chỗ máy dễ đọc sai.';
   return `<div class="chuy__cau">${esc(cau)}</div>
       <div style="margin-top:8px">
-        ${chuY.loai.map((l, i) => `<button class="chuy__dong" data-chuy="${i}"
-                title="${esc(l.viDu || `Tới đoạn ${l.doan[0]}`)}">
+        ${chuY.loai.map((l) => `<button class="chuy__dong" data-chuy="${esc(l.ma)}"
+                title="${esc(`${l.viDu || `Đoạn ${l.doan[0]}`} — bấm để xem hết loại này trong bảng soát`)}">
           <span class="cham${l.nang ? ' cham--err' : ''}"></span>
           <span class="chuy__ten">${esc(l.ten)}</span>
           <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
@@ -1060,7 +1060,14 @@ function veCotPhai() {
     </div>
     ${!chuY ? '' : `<div class="the"><div class="the__phan">
       <div class="the__nhan">Cần chú ý</div>
-      <div id="chuY">${veChuY(chuY)}</div>
+      ${S.man === 'soat' ? `<div class="chuy__cau">${esc(cauChuY())}</div>
+      <div style="margin-top:8px">
+        ${loaiChuY().map((l) => `<button class="chuy__dong" data-chuy="${esc(l.ma)}"
+            title="Chỉ xem loại này trong bảng kết quả soát">
+          <span class="cham cham--${l.nang ? 'err' : 'warn'}"></span>
+          <span class="chuy__ten">${esc(l.ten)}</span>
+          <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
+      </div>` : `<div id="chuY">${veChuY(chuY)}</div>`}
       <div class="chuy__chan">
         <button class="nut nut--vien" data-lenh="Soát văn bản"
                 title="Mở màn hình soát văn bản">Soát văn bản</button>
@@ -4468,11 +4475,13 @@ document.addEventListener('click', async (e) => {
     return dat({ ...S, dangNgheThu: ma, mauDangPhat: true });
   }
   if ((n = t('[data-chuy]')))   {
-    const c = chuYDangXem(S, TAI_LIEU);
-    const soDoan = c.loai[+n.dataset.chuy].doan[0];
-    dat(chonDoan(S, soDoan));
-    if (nodeDoan[soDoan - 1]) cuonToiDoanHienTai(nodeDoan[soDoan - 1]);
-    return;
+    /* Thẻ có hai nguồn số liệu nhưng MỘT hành vi bấm. Bảng soát đang mở: thẻ
+       đếm theo kết quả của bảng và bấm là lọc bảng. Ngoài màn chính: thẻ tự
+       tính nền, bấm là mở bảng soát đã lọc sẵn loại ấy. data-chuy luôn là mã loại. */
+    if (S.man === 'soat' && ketQuaSoat()) {
+      return dat({ ...S, soatTab: 'chuy', soatLoc: 'tatca', soatLoai: n.dataset.chuy });
+    }
+    return moManSoat('chuy', n.dataset.chuy);
   }
   if ((n = t('[data-truot]')))  {
     const r = n.getBoundingClientRect();

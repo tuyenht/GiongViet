@@ -322,6 +322,10 @@ chay(`LENH['Tạo hồ sơ mới']()`);
 ok(!chay(`duLieuVBG.maus.some((m) => m.id === 'thu')`), 'hồ sơ mới KHÔNG mang mẫu của hồ sơ cũ');
 chay(`vbgTheoHoSo[${sl}].dau = 'moi'`);
 ok(chay(`vbgDeLuu(${p}, S.profile).maus.some((m) => m.id === 'thu')`), 'mẫu của hồ sơ cũ còn nguyên');
+// Hồ sơ còn tệp chưa lưu thì KHÔNG cho xoá — phải lưu hoặc đóng tệp trước.
+await bam('[data-xoahoso]', { xoahoso: '0' });
+ok(chay('S.profiles.length') === sl + 1, 'hồ sơ còn tệp chưa lưu thì chưa xoá');
+chay('chuaLuu.clear()');   // coi như người dùng đã lưu
 await bam('[data-xoahoso]', { xoahoso: '0' });
 ok(chay(`duLieuVBG.dau`) === 'moi' && chay(`vbgTheoHoSo[${sl - 1}] === duLieuVBG`),
    'xóa hồ sơ đứng trước: mẫu dồn theo số thứ tự mới');
