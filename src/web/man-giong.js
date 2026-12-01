@@ -6,10 +6,8 @@
    đã thu (giaodien/thu_vien_giong.py). Giọng dựng sẵn nằm trong mô hình nên
    không có tệp mẫu — thẻ của chúng để trống chỗ đó, cố ý không vẽ hình bịa.
 
-   CHƯA CÓ nút Nhân bản giọng mới và Xoá giọng: hai việc đó ghi vào thư mục
-   giong_rieng/ của người dùng, mà đường ghi ấy đang bị giaodien_moi/
-   khoa_du_lieu.py bịt lại. Bày nút ra rồi bấm không được là đúng thứ KPI dự
-   án cấm, nên thà chưa có còn hơn. */
+   Nhân bản, đổi tên, xoá giọng riêng ghi THẬT vào thư mục giong_rieng/ của
+   người dùng, nên việc xoá nằm sâu trong menu «⋯» và phải qua một hộp hỏi. */
 
 'use strict';
 
@@ -21,6 +19,8 @@ const LOC_GIONG = [
 ];
 
 const LOC_GIOI = ['Tất cả', 'Nữ', 'Nam'];
+
+const LOC_VUNG = ['Tất cả', 'Miền Bắc', 'Miền Trung', 'Miền Nam'];
 
 const DS_LOC_NGON_NGU = [
   // Nhóm 1: Bản Địa & Đông Nam Á (ASEAN)
@@ -83,11 +83,13 @@ function locGiong(S, D) {
   const coSan = (D && D.coSan) || [];
   const loc = S.giongLoc || 'tatca';
   const gioi = S.giongGioi || 'Tất cả';
+  const vung = S.giongVung || 'Tất cả';
   const tim = (S.giongTim || '').trim().toLowerCase();
   const dsNgonNguLoc = S.giongNgonNgu || [];
   const hop = (g) => {
     if (loc === 'dangu' && !g.daNgonNgu) return false;
     if (gioi !== 'Tất cả' && gioiCua(g) !== gioi) return false;
+    if (vung !== 'Tất cả' && g.vung !== vung) return false;
     if (dsNgonNguLoc.length > 0) {
       if (!g.daNgonNgu && !dsNgonNguLoc.includes(g.ngonNgu || 'vi')) return false;
     }
@@ -103,13 +105,25 @@ function locGiong(S, D) {
 function veThanGiong(S, D) {
   const loc = S.giongLoc || 'tatca';
   const { cuaToi, coSan } = locGiong(S, D);
+  // Không khớp thì CHỈ nói không khớp: để lại tiêu đề nhóm và ô nhân bản là người
+  // xem tưởng mình chưa có giọng nào, trong khi chúng chỉ đang bị lọc mất.
+  if (!cuaToi.length && !coSan.length && dangLocGiong(S)) {
+    return `<div class="giongkho__trong"><div>
+      <div>Không có giọng nào khớp với những gì đang lọc.</div>
+      <button class="nut nut--vien giongkho__nut" data-bolocgiong="1">Bỏ lọc, xem tất cả giọng</button>
+    </div></div>`;
+  }
   return `${loc !== 'cosan' ? `<div class="giongkho__nhan">Giọng của tôi</div>
         <div class="giongkho__luoi">${cuaToi.map((g) => veTheGiong(g, S)).join('')}
           ${veTheNhanBan(S)}</div>` : ''}
       ${coSan.length && loc !== 'cuatoi' ? `<div class="giongkho__nhan">Giọng có sẵn</div>
-        <div class="giongkho__luoi">${coSan.map((g) => veTheGiong(g, S)).join('')}</div>` : ''}
-      ${!cuaToi.length && !coSan.length
-        ? '<div class="giongkho__trong">Không tìm thấy giọng nào khớp.</div>' : ''}`;
+        <div class="giongkho__luoi">${coSan.map((g) => veTheGiong(g, S)).join('')}</div>` : ''}`;
+}
+
+function dangLocGiong(S) {
+  return !!((S.giongTim || '').trim() || (S.giongNgonNgu || []).length
+    || (S.giongGioi || 'Tất cả') !== 'Tất cả' || (S.giongVung || 'Tất cả') !== 'Tất cả'
+    || S.giongLoc === 'dangu');
 }
 
 function veManGiong(S, D) {
@@ -184,6 +198,10 @@ function veManGiong(S, D) {
       ${LOC_GIOI.map((g) => `
         <button class="soat__chip${gioi === g ? ' mo' : ''}" data-gionggioi="${g}"
         >${g === 'Tất cả' ? 'Giới tính: Tất cả' : g}</button>`).join('')}
+      <select class="chon giongkho__vung" id="locVungGiong" aria-label="Lọc theo vùng miền">
+        ${LOC_VUNG.map((v) => `<option value="${v}"${(S.giongVung || 'Tất cả') === v ? ' selected' : ''}>${v === 'Tất cả' ? 'Vùng miền: Tất cả' : v}</option>`).join('')}
+      </select>
+      <button class="nut nut--vien giongkho__nut" data-nhanbangiong="1">${ic('cong', 14)} ${S.dangNhanBan ? 'Xem tiến độ tạo giọng' : 'Nhân bản giọng mới'}</button>
       <span class="soat__phu">${tong} giọng · ${cuaToi.length} giọng của tôi</span>
       <button class="nut" data-lenh="Đóng giọng">Xong</button>
     </div>
@@ -193,7 +211,8 @@ function veManGiong(S, D) {
     </div>
 
     <div class="giongkho__chan">
-      <span>${esc(D.boNho || '')}</span>
+      <span>${esc(chuChanGiong(S, D))}</span>
+      <span class="giongkho__chan-giong">${esc(giongDangDung(S, D))}</span>
     </div>
     ${veMenuGiong(S, D)}
   </div>`;
@@ -289,6 +308,18 @@ function layThongTinGiongChiTiet(g) {
   }
 
   return { icon, tagGioiVung, phongCach, cls, tenChinh, dongChiTiet };
+}
+
+function chuChanGiong(S, D) {
+  const r = locGiong(S, D);
+  const tong = (D.cuaToi || []).length + (D.coSan || []).length;
+  return [`Đang xem ${r.cuaToi.length + r.coSan.length} trên ${tong} giọng`, D.boNho].filter(Boolean).join(' · ');
+}
+
+function giongDangDung(S, D) {
+  const g = [...(D.cuaToi || []), ...(D.coSan || [])].find((x) => x.dangDung);
+  const ten = tenHoSoDangMo(S);
+  return g && ten ? `Giọng đang dùng cho hồ sơ “${ten}”: ${g.ten}` : '';
 }
 
 function tenHoSoDangMo(S) {
@@ -401,7 +432,7 @@ function veTheGiong(g, S) {
     <div class="the-giong__nut">
       <button class="nut nut--vien${dangNghe ? ' nut--dang' : ''} the-giong__btn-nghe"
               data-nghegiong="${esc(g.id)}"
-              title="${dangNghe ? 'Dừng đọc thử' : 'Nghe thử giọng này'}">
+              title="${dangNghe ? 'Dừng nghe thử' : 'Nghe thử một câu bằng giọng này'}">
         ${ic(dangNghe ? 'dunghan' : 'tamgiac', 11)} <span>${dangNghe ? 'Dừng' : 'Nghe thử'}</span>
       </button>
       ${g.dangDung
@@ -448,6 +479,6 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { veManGiong, veTheGiong, veThanGiong, locGiong, gioiCua, LOC_GIONG, LOC_GIOI, DS_LOC_NGON_NGU };
+  module.exports = { LOC_VUNG, veManGiong, veTheGiong, veThanGiong, locGiong, gioiCua, LOC_GIONG, LOC_GIOI, DS_LOC_NGON_NGU };
 }
 

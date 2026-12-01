@@ -523,7 +523,7 @@ function veHopNhanBanGiong(d) {
       ` : ''}
 
       ${buoc === 3 ? `
-        ${d.loiMsg ? `<div class="nb-hong" role="alert">
+        ${d.loiMsg ? `<div class="nb-hong" id="nbHong" tabindex="-1" role="alert">
           <b>Chưa tạo được giọng này.</b>
           <div>Máy dừng ở bước ${d.buocLoi || 1}/3: ${BUOC_NHAN_BAN[d.buocLoi || 1]}. Bản ghi của bạn vẫn còn nguyên.</div>
           <div>Hãy chọn một đoạn khác hoặc một bản ghi rõ tiếng hơn, rồi bấm «Tạo lại».</div>
@@ -621,7 +621,7 @@ function veHopNhanBanGiong(d) {
 
         <div style="margin-bottom:14px">
           <div class="the__nhan" style="margin-bottom:6px">Đặt tên cho giọng nhân bản</div>
-          <input class="onhap" id="nbTenGiong" style="width:100%;font-size:14px;padding:8px 12px" placeholder="Ví dụ: Giọng Review Phim - Hoàng Nam" value="${e(tenGiong)}" autofocus spellcheck="false" aria-label="Tên giọng" maxlength="60">
+          <input class="onhap" id="nbTenGiong" style="width:100%;font-size:14px;padding:8px 12px" placeholder="Ví dụ: Giọng Review Phim - Hoàng Nam" value="${e(tenGiong)}" ${d.loiMsg || d.loiO ? '' : 'autofocus'} spellcheck="false" aria-label="Tên giọng" maxlength="60">
           ${_loiO(d, 'ten')}
           <div class="nb-goiy">Tên này hiện trong danh sách giọng, đổi lại lúc nào cũng được. Ghi thêm (Nam) hoặc (Nữ) thì bộ lọc giới tính nhận ra.</div>
         </div>

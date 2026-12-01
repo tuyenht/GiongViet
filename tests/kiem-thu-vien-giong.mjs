@@ -375,5 +375,27 @@ console.log('--- Nhân bản giọng ---');
   ok(/Học từ 8,0 giây/.test(chuThuong(chay(`veHopNhanBanGiong({buoc: 5, startTrim: 1, endTrim: 9, tenGiong: 'A'})`))), 'bước cuối ghi độ dài mẫu đã học');
 }
 
+console.log('--- Thanh lọc, trạng thái rỗng, chân màn ---');
+{
+  await dungCanh();
+  const loc = (bo) => { const r = JSON.parse(chay(`JSON.stringify(locGiong(${J(bo)}, ${J(KHO)}))`)); return [...r.cuaToi, ...r.coSan]; };
+  const bac = loc({ giongVung: 'Miền Bắc' });
+  ok(bac.length > 3 && bac.every((g) => g.vung === 'Miền Bắc') && bac.length < loc({}).length, `lọc Miền Bắc ra đúng giọng (${bac.length})`);
+  ok(/id="locVungGiong"/.test(HTML), 'có ô lọc vùng miền');
+  batSuKien.change.forEach((f) => f({ target: { id: 'locVungGiong', value: 'Miền Nam', dataset: {}, closest: () => null, matches: () => false } }));
+  ok(chay('S.giongVung') === 'Miền Nam', 'đổi ô vùng miền thì lọc theo');
+  ok(new RegExp(`Đang xem ${loc({ giongVung: 'Miền Nam' }).length} trên`).test(chuThuong(HTML)), 'chân màn đếm đúng số giọng đang xem');
+  chay(`dat({...S, giongVung: 'Tất cả', giongTim: 'zzzz'})`);
+  const than = chay('veThanGiong(S, duLieuGiong)');
+  ok(/Không có giọng nào khớp/.test(than) && !/Giọng của tôi|data-nhanbangiong/.test(than), 'không khớp thì chỉ nói không khớp');
+  bam('[data-bolocgiong]');
+  ok(chay('S.giongTim') === '' && /data-menugiong/.test(HTML), 'nút Bỏ lọc đưa danh sách trở lại');
+  chay(`duLieuGiong.coSan[0].dangDung = true; ve()`);
+  ok(/Giọng đang dùng cho hồ sơ “Bản tin”/.test(chuThuong(HTML)), 'chân màn ghi giọng đang dùng của hồ sơ');
+  ok(/giongkho__nut" data-nhanbangiong/.test(HTML), 'thanh công cụ có nút Nhân bản giọng mới');
+  chay(`S = {...S, giongLoc: 'cuatoi'}`);
+  ok(/data-nhanbangiong/.test(chay(`veThanGiong(S, {cuaToi: [], coSan: []})`)), 'chưa có giọng riêng nào thì ô nhân bản vẫn hiện');
+}
+
 console.log(`\n${lech ? 'ĐỎ' : 'XANH'} — ${dat} đạt, ${lech} lệch`);
 process.exit(lech ? 1 : 0);

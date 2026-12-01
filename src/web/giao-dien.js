@@ -3726,6 +3726,9 @@ document.addEventListener('click', async (e) => {
     }
     return;
   }
+  if (t('[data-bolocgiong]')) {
+    return dat({ ...S, giongLoc: 'tatca', giongGioi: 'Tất cả', giongVung: 'Tất cả', giongTim: '', giongNgonNgu: [] });
+  }
   if ((n = t('[data-giongloc]')))  return dat({ ...S, giongLoc: n.dataset.giongloc });
   if ((n = t('[data-gionggioi]'))) return dat({ ...S, giongGioi: n.dataset.gionggioi });
   if ((n = t('[data-giong]')))  {
@@ -3992,6 +3995,10 @@ document.addEventListener('input', (e) => {
       _timGiongTimer = null;
       const thanEl = document.querySelector('.giongkho__than');
       if (thanEl) thanEl.innerHTML = veThanGiong(S, duLieuGiong);
+      const chanEl = document.querySelector('.giongkho__chan span');
+      if (chanEl && duLieuGiong) {
+        chanEl.textContent = chuChanGiong(S, duLieuGiong);
+      }
     }, 120);
     return;
   }
@@ -4039,6 +4046,9 @@ document.addEventListener('change', (e) => {
     const val = e.target.value;
     dat(datChinh(S, 'khongGian', val));
     return;
+  }
+  if (e.target && e.target.id === 'locVungGiong') {
+    return dat({ ...S, giongVung: e.target.value });
   }
   if (e.target && e.target.dataset && e.target.dataset.loclang) {
     const m = e.target.dataset.loclang;
@@ -5411,13 +5421,13 @@ function themVaoTuDien(tu) {
 let duLieuGiong = null;
 
 async function moManGiong() {
-  if (!coPython()) { moBao('Thư viện giọng cần chạy bằng GiongViet.'); return; }
+  if (!coPython()) { moBao('Thư viện giọng cần chạy bằng GiongViet.', 'Thư viện giọng'); return; }
   // Giọng "đang dùng" là giọng của HỒ SƠ, không phải của cfg — mỗi hồ sơ giữ
   // giọng riêng, lấy nhầm cfg là thẻ sáng ở giọng khác với cột phải đang ghi.
   duLieuGiong = await api('moi_thu_vien_giong', hoSoDangDung(S).giong);
-  if (!duLieuGiong) { moBao('Chưa đọc được danh sách giọng.'); return; }
+  if (!duLieuGiong) { moBao('Chưa đọc được danh sách giọng.', 'Thư viện giọng', 0); return; }
   dat({ ...dongHetMenu(S), man: 'giong', menuGiong: null, giongLoc: 'tatca',
-        giongGioi: 'Tất cả', giongTim: '' });
+        giongGioi: 'Tất cả', giongVung: 'Tất cả', giongTim: '' });
 }
 
 /* Nhân bản giọng riêng qua Wizard 3 bước. Chạy nền vài phút; Python đẩy tiến độ về qua
@@ -5440,6 +5450,13 @@ function nhanBanGiong() {
       daNgonNgu: false
     }
   });
+}
+
+/* Khung lỗi nằm đầu một hộp phải cuộn: đưa tiêu điểm tới nó thì người dùng mới
+   thấy, và bộ đọc màn hình mới đọc. */
+function cuonToiLoiNhanBan() {
+  const o = $('#nbHong');
+  if (o) o.focus();
 }
 
 function chayNenNhanBan() {
@@ -5532,9 +5549,13 @@ datKhiNhanBanGiong(
     const lai = { ...(dangMo ? S.nhanBanWizard : nhanBanNen), buoc: 3, dangTao: false,
                   buocLoi: buocNhanBan(S.tienDoGiong), loiMsg: msg || 'Máy chưa tạo được giọng này.' };
     dat({ ...S, dangNhanBan: false, tienDoGiong: '', ...(dangMo ? { nhanBanWizard: lai } : {}) });
+    if (dangMo) cuonToiLoiNhanBan();
     if (!dangMo) {
       moBaoGiong('Chưa tạo được giọng', `Giọng “${lai.tenGiong}” chưa tạo xong. Bản ghi của bạn vẫn còn nguyên.`, 0,
-        [{ ma: 'taolai', nhan: 'Xem và tạo lại', bam: () => dat({ ...S, nhanBanWizard: lai }) }]);
+        [{ ma: 'taolai', nhan: 'Xem và tạo lại', bam: () => {
+          dat({ ...S, nhanBanWizard: lai });
+          cuonToiLoiNhanBan();
+        } }]);
     }
   });
 

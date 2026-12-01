@@ -2,6 +2,9 @@
    soát: hai màn cùng một họ điều khiển, đẻ thêm lớp mới chỉ để đổi tên là có
    ngày hai bên lệch nhau mà không ai biết. */
 
+:root { --wave: rgba(0, 103, 192, .35); }
+:root[data-theme='dark'] { --wave: rgba(76, 194, 255, .45); }
+
 .giongkho {
   flex: 1; min-width: 0; display: flex; flex-direction: column;
   background: var(--bg); overflow: hidden;
@@ -13,11 +16,17 @@
   border-bottom: 1px solid var(--stroke); background: var(--sub-h);
 }
 .giongkho__tim {
-  width: 240px; height: 28px; padding: 0 10px; font: inherit; font-size: 13px;
+  width: 270px; height: 44px; padding: 0 12px; font: inherit; font-size: 16px;
   border: 1px solid var(--stroke2); border-radius: 5px;
   background: var(--layer); color: var(--txt);
 }
 .giongkho__tim:focus { outline: none; border-color: var(--acc); }
+
+.giongkho__thanh .soat__chip { height: 44px; border-radius: 22px; padding: 0 14px; font-size: 14px; }
+.giongkho__vung { width: auto; height: 44px; font-size: 14px; }
+.giongkho__nut { min-height: 44px; font-size: 14px; }
+.giongkho__trong .giongkho__nut { margin-top: 12px; }
+.giongkho__chan-giong { margin-left: auto; padding-left: 12px; }
 
 .giongkho__than { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
 .giongkho__nhan {
@@ -26,7 +35,7 @@
 }
 .giongkho__luoi {
   display: grid; gap: 12px; margin-bottom: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 }
 
 .the-giong {
@@ -97,20 +106,20 @@
   height: 24px; display: flex; align-items: flex-end; gap: 2px; overflow: hidden;
   padding: 2px 4px; background: rgba(0, 0, 0, 0.02); border-radius: 4px;
 }
-.the-giong__song i { flex: 1; min-width: 2px; border-radius: 1px; background: rgba(0, 103, 192, 0.35); }
+.the-giong__song i { flex: 1; min-width: 2px; border-radius: 1px; background: var(--wave); }
 .the-giong.dung .the-giong__song i { background: var(--acc); }
 
-.the-giong__nut { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.the-giong__nut { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .the-giong__btn-nghe {
-  flex: 1; height: 32px !important; font-size: 12.5px !important; font-weight: 600 !important;
+  flex: none; height: 44px !important; font-size: 14px !important; white-space: nowrap; font-weight: 600 !important;
   display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 6px !important;
 }
 .the-giong__btn-chon {
-  flex: 1.2; height: 32px !important; font-size: 12.5px !important; font-weight: 600 !important;
+  flex: 1 0 auto; height: 44px !important; font-size: 14px !important; white-space: nowrap; padding: 0 8px; font-weight: 600 !important;
   display: flex; align-items: center; justify-content: center; border-radius: 6px !important;
 }
 .the-giong__dangdung {
-  flex: 1.2; height: 32px; font-size: 12.5px; font-weight: 600; color: var(--acc);
+  flex: 1 0 auto; height: 44px; font-size: 14px; font-weight: 600; color: var(--acc);
   display: flex; align-items: center; justify-content: center;
   background: rgba(0, 103, 192, 0.08); border-radius: 6px; border: 1px solid rgba(0, 103, 192, 0.2);
 }
@@ -143,7 +152,7 @@
 
 /* Hộp nhân bản và hộp đổi tên giọng */
 .nb-o { width: 100%; min-height: 44px; font-size: 16px; padding: 8px 12px; margin-top: 6px; }
-.nb-nut { min-height: 44px; }
+.nb-nut, #manNhanBan .hop__chan .nut, #nbChonTep, #nbTenGiong { min-height: 44px; }
 .nb-dongy { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; font-size: 16px; line-height: 1.5; cursor: pointer; }
 .nb-dongy input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--acc); cursor: pointer; }
 .nb-hong {
@@ -176,7 +185,7 @@
 
 .giongkho__chan {
   flex: none; min-height: 44px; display: flex; align-items: center;
-  padding: 8px 12px; font-size: 12.5px; color: var(--txt3);
+  padding: 8px 12px; font-size: 14px; color: var(--txt2); flex-wrap: wrap;
   border-top: 1px solid var(--stroke); background: var(--layer2);
 }
 .giongkho__trong {
