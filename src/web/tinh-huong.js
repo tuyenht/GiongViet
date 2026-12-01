@@ -28,7 +28,7 @@ const DAI_CANH_BAO = {
     nut: [{ nhan: 'Thử lại', acc: false, lam: 've_binh_thuong' }],
   },
   het_luot: {
-    muc: 'warn',
+    muc: 'err',
     ten: 'Đã dùng hết dung lượng gói tháng này',
     noi: 'Bạn đã đọc 100.000/100.000 ký tự. Gói làm mới sau 12 ngày, '
        + 'hoặc nâng gói để dùng tiếp ngay.',
@@ -52,8 +52,9 @@ const DAI_CANH_BAO = {
   am_thanh_cu: {
     muc: 'warn',
     ten: 'Bạn vừa sửa văn bản, bản đã nghe là bản cũ',
-    noi: '3 đoạn đã đổi: đoạn 4, 9 và 10. Nghe lại hoặc xuất lại để lấy bản mới.',
-    nut: [{ nhan: 'Nghe lại 3 đoạn', acc: false, lam: 'nghe_lai_doan_da_sua' }],
+    // {doanDaDoi} và {soDoan} do giao diện điền từ những đoạn THẬT vừa đổi.
+    noi: '{doanDaDoi}Nghe lại hoặc xuất lại để lấy bản mới.',
+    nut: [{ nhan: 'Nghe lại {soDoan}', acc: false, lam: 'nghe_lai_doan_da_sua' }],
   },
 };
 
@@ -61,7 +62,6 @@ const DAI_CANH_BAO = {
 const NHAN_MAY_DOC = {
   binh_thuong:    { cham: 'ok',   nhan: 'Giọng Việt · sẵn sàng' },
   dang_tao:       { cham: 'acc',  nhan: 'Giọng Việt · đang tạo âm thanh' },
-  dang_xuat:      { cham: 'acc',  nhan: 'Đang xuất tệp âm thanh · 34%' },
   mat_ket_noi:    { cham: 'err',  nhan: 'Giọng Việt · mất kết nối' },
   het_luot:       { cham: 'warn', nhan: 'Giọng Việt · hết lượt tháng này' },
   giong_dang_tai: { cham: 'warn', nhan: 'Đang tải {giong} · 62%' },

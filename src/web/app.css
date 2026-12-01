@@ -52,11 +52,11 @@
   --shadow: 0 8px 16px rgba(0, 0, 0, .14);
   --shadow-hop: 0 32px 64px rgba(0, 0, 0, .32);
   --shadow-bao: 0 12px 28px rgba(0, 0, 0, .28);
-  --scrim: rgba(0, 0, 0, .34);
+  --scrim: rgba(0, 0, 0, .32);
 
   /* Nút đóng cửa sổ giữ nguyên màu này ở CẢ HAI chế độ - đây là quy ước của
      Windows, đổi theo nền tối là người dùng không nhận ra nút đóng nữa. */
-  --dong: #c42b1c;
+  --close: #c42b1c;
 
   /* Cỡ chữ vùng đọc tách riêng để phóng to được (Ctrl+= / Ctrl+-). Nhiều
      người dùng chương trình này đã lớn tuổi. */
@@ -88,6 +88,8 @@
   --acc-txt: #000000;
   --acc-soft: rgba(76, 194, 255, .12);
   --hl: rgba(76, 194, 255, .13);
+
+  --scrim: rgba(0, 0, 0, .45);
 
   --chip-bg: rgba(255, 255, 255, .09);
   --chip-bd: rgba(255, 255, 255, .14);
@@ -500,7 +502,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
   box-shadow: var(--shadow-bao);
   animation: gd-len .2s ease-out;
 }
-.bao__ten { font-size: 14px; font-weight: 600; }
+.bao__dau { display: flex; align-items: center; gap: 8px; margin: -14px -16px 0 0;
+            font-size: 14px; color: var(--txt2); }
+.bao__logo { color: var(--acc); }
+.bao__x { width: 44px; height: 44px; margin-left: auto; border: 0; border-radius: 4px;
+          background: transparent; color: var(--txt2); display: flex;
+          align-items: center; justify-content: center; }
+.bao__x:hover { background: var(--sub-h); }
+.bao__ten { font-size: 15px; font-weight: 600; }
 .bao__noi { margin-top: 4px; font-size: 13px; color: var(--txt2); }
 .bao__nut { margin-top: 12px; display: flex; gap: 8px; }
 

@@ -29,7 +29,7 @@
 .cuaso { width: 46px; height: 32px; border: 0; background: transparent; color: var(--txt);
          display: flex; align-items: center; justify-content: center; transition: background .15s; }
 .cuaso:hover { background: var(--sub-h); }
-.cuaso--dong:hover { background: var(--dong); color: #fff; }
+.cuaso--dong:hover { background: var(--close); color: #fff; }
 
 /* ============================================================ thanh menu 30 */
 
@@ -47,7 +47,7 @@
 
 .congcu { height: 44px; flex: none; display: flex; align-items: center; gap: 2px;
           padding: 0 8px; }
-.congcu__ngan { width: 1px; height: 20px; margin: 0 6px; background: var(--divider); flex: none; }
+.congcu__ngan { width: 1px; height: 22px; margin: 0 6px; background: var(--stroke2); flex: none; }
 /* Ô bọc nút Thẻ cảm xúc, để bảng thẻ neo vào chính nút ấy. */
 .congcu__o { position: relative; display: flex; align-items: center; }
 .congcu__roi { position: absolute; top: 100%; left: 0; margin-top: 4px;
@@ -157,14 +157,32 @@
 
 .trai { width: 240px; flex: none; display: flex; flex-direction: column; }
 .trai.thu-gon { width: 44px; }
-.trai__dau { height: 40px; display: flex; align-items: center; gap: 4px; }
+.trai__dau { height: 38px; display: flex; align-items: center; gap: 4px; }
 .trai__ten { font-size: 14px; font-weight: 600; }
 .trai__ds { flex: 1; min-height: 0; overflow: auto; }
 
 .hoso { position: relative; width: 100%; min-height: 52px; display: flex; align-items: center;
-        gap: 10px; padding: 7px 10px 7px 12px; margin-bottom: 2px;
-        border: 1px solid transparent; border-radius: 4px; background: transparent;
+        gap: 10px; padding: 7px 6px 7px 11px; flex: 1; min-width: 0;
+        border: 1px solid transparent; border-radius: 5px; background: transparent;
         text-align: left; transition: background .15s; }
+/* Hai hàng cách nhau 7px như bản thiết kế; nút xoá đứng đè mép phải của hàng. */
+.hoso-wrap { position: relative; display: flex; align-items: center; margin-bottom: 7px; }
+.hoso.hoso--cox { padding-right: 44px; }
+.hoso__xoa { position: absolute; right: 0; top: 50%; margin-top: -22px; width: 44px; height: 44px;
+             border: 0; border-radius: 5px; background: transparent; color: var(--txt3);
+             display: flex; align-items: center; justify-content: center; }
+.hoso__xoa:hover { background: var(--sub-h); color: var(--err); }
+.hoso__o { flex: 1; min-width: 0; box-sizing: border-box; height: 36px; padding: 0 6px;
+           border: 1px solid var(--acc); border-radius: 3px; outline: none;
+           background: var(--ctl); color: var(--txt); font: inherit; font-size: 14px; }
+.hoso__tep { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--txt3); }
+.hoso__tep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hoso__tep svg { flex: none; }
+.hoso__sotep { flex: none; font-size: 12px; color: var(--txt3); }
+.giong-rieng { display: inline-flex; vertical-align: -1px; margin-right: 4px; color: var(--acc); }
+.trai.thu-gon .hoso__xoa, .trai.thu-gon .hoso__sotep { display: none; }
+.trai__chan .trai__lienket { height: 44px; }
+
 .hoso:hover { background: var(--sub-h); }
 .hoso.dang-dung { background: var(--layer); border-color: var(--stroke); }
 .hoso.dang-dung::before { content: ''; position: absolute; left: 2px; top: 50%;
@@ -229,6 +247,17 @@
        overflow: hidden; }
 .doc__dau { height: 38px; flex: none; display: flex; align-items: center;
             padding: 0 16px; border-bottom: 1px solid var(--divider); }
+.doc__tep { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 340px;
+            font-size: 14px; font-weight: 600; }
+.doc__tep svg { flex: none; color: var(--txt3); }
+.doc__tep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc__ngan { flex: none; width: 1px; height: 16px; margin: 0 10px; background: var(--stroke2); }
+.doc__thongke { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc__ghep { flex: none; height: 36px; min-width: 44px; padding: 0 8px; border: 0; background: transparent; }
+.doc__ghep .chip { display: inline-flex; align-items: center; gap: 4px; }
+/* Chật thì câu gợi ý co trước: tên tệp và số liệu cần hơn. */
+.doc__goiy { flex: 1 1 0; min-width: 0; text-align: right; padding-left: 10px; overflow: hidden; text-overflow: ellipsis;
+             white-space: nowrap; }
 .doc__thongke { font-size: 12.5px; color: var(--txt2); font-variant-numeric: tabular-nums; }
 .doc__goiy { margin-left: auto; font-size: 12.5px; color: var(--txt3); }
 /* Cuộn THẬT. Đệm đáy 72px để thanh đảo nổi không che mất dòng cuối cùng khi cuộn hết bài */
@@ -250,6 +279,10 @@
 .doan:hover { background: var(--sub-h); }
 /* Vạch dọc 3px nằm TRONG khối bo góc, dùng inset shadow chứ không border-left:
    border đẩy nội dung sang phải 3px, làm chữ nhích mỗi lần đổi đoạn chọn. */
+.doan--dong { box-shadow: inset 2px 0 0 var(--acc); }
+.doan__khoa { display: block; margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--txt2); }
+.doan__suamau { border: 0; background: transparent; color: var(--acc); font: inherit;
+                font-weight: 600; min-height: 44px; padding: 0 6px; }
 .doan.dang-chon { background: var(--sel); box-shadow: inset 3px 0 0 var(--acc); }
 .doan.dang-doc { background: var(--hl); box-shadow: inset 3px 0 0 var(--acc); }
 .doan.doc-xong .doan__chu, .doan.doc-xong .doan__so { color: var(--dis); }
@@ -264,6 +297,11 @@
             font-size: 12.5px; line-height: var(--dong-doan); color: var(--txt3);
             font-variant-numeric: tabular-nums; border: 0; background: transparent;
             cursor: default; }
+/* Vòng xoay đứng TRƯỚC số, số vẫn còn đó; dồn về mép phải để số ba chữ số không
+   đẩy chữ của đoạn sang bên. */
+.doan.dang-tao .doan__so { display: flex; justify-content: flex-end; align-items: center; gap: 3px;
+                           padding-right: 6px; align-self: flex-start;
+                           color: var(--acc); font-weight: 700; }
 .doan.dang-doc .doan__so { color: var(--acc); font-weight: 700; }
 
 /* Nút nghe riêng đoạn: hiện khi đưa chuột vào dòng, nằm sát mép phải, canh
@@ -453,7 +491,7 @@
 .chinh__gt { font-size: 12.5px; color: var(--txt3); font-variant-numeric: tabular-nums; }
 
 .chuy__cau { margin-top: 6px; font-size: 13px; color: var(--txt2); line-height: 1.5; }
-.chuy__dong { width: 100%; height: 31px; display: flex; align-items: center; gap: 9px;
+.chuy__dong { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 9px;
               padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
               text-align: left; transition: background .15s; }
 .chuy__dong:hover { background: var(--sub-h); }
@@ -556,6 +594,15 @@
   border: 1px solid var(--stroke2);
 }
 
+.tiendo { margin-top: 8px; }
+.tiendo__hang { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--txt2); }
+.tiendo__thanh { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; }
+.tiendo__thanh::before { content: ''; position: absolute; inset: 0; background: var(--rail); opacity: .45; }
+.tiendo__thanh i { position: absolute; left: 0; top: 0; height: 100%; background: var(--acc); }
+.tiendo__thanh--cho i { width: 35%; animation: tiendo-cho 1.4s ease-in-out infinite alternate; }
+@keyframes tiendo-cho { from { left: 0; } to { left: 65%; } }
+@media (prefers-reduced-motion: reduce) { .tiendo__thanh--cho i { animation: none; } }
+
 .phat__tien {
   flex: 1;
   min-width: 60px;
@@ -599,7 +646,7 @@
              border-top: 1px solid var(--divider); font-size: 12px; color: var(--txt2); }
 .trangthai__so { font-variant-numeric: tabular-nums; }
 .trangthai__phai { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.trangthai__ngan { width: 1px; height: 14px; background: var(--divider); }
+.trangthai__ngan { width: 1px; height: 12px; background: var(--divider); }
 
 /* ============================================================ ô chọn giọng */
 
@@ -864,4 +911,10 @@
 .phude-songngu__chu-dich {
   color: var(--txt);
   font-weight: 600;
+}
+
+/* Đang kéo tệp lơ lửng trên cửa sổ: viền báo "thả ở đây được". */
+:root[data-keo-tha] #goc {
+  outline: 3px dashed var(--acc);
+  outline-offset: -6px;
 }

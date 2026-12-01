@@ -114,18 +114,18 @@ const MENUS = [
      chỉ Alt+1…3 chạy được, còn bấm chuột thì chết vì S.tags không nơi nào bật
      lên — nay nối vào LENH.
 
-     Hoàn tác · Làm lại · Cắt · Sao chép · Dán để XÁM và nói thật: trình duyệt
-     tự lo bốn việc ấy ngay trong vùng chữ, nhưng chưa có lệnh riêng bấm từ
-     menu. Đừng nối bừa vào một lệnh gần giống.
+     Cắt · Sao chép · Dán · Ngắt đoạn làm trên VÙNG CHỮ ĐÃ CHỌN trước khi mở
+     menu: bấm vào thanh menu là trình duyệt bỏ vùng chọn, nên nhoVungChon()
+     ghi lại ngay lúc nhấn chuột, trước khi nó mất.
 
      "Chọn tất cả" thì ĐÃ nối: chonTatCa() bôi đen cả bài, gọi được từ cả ba
      đường — Ctrl+A trong bài, Ctrl+A ngoài bài, và mục menu này. */
-  ['Chỉnh sửa', [['Hoàn tác', 'Ctrl+Z', 'Bấm phím Ctrl+Z ngay trong chữ thì được; nút menu chưa nối'],
-                 ['Làm lại', 'Ctrl+Y', 'Bấm phím Ctrl+Y ngay trong chữ thì được; nút menu chưa nối'],
+  ['Chỉnh sửa', [['Hoàn tác', 'Ctrl+Z'],
+                 ['Làm lại', 'Ctrl+Y'],
                  ['-'],
-                 ['Cắt', 'Ctrl+X', 'Bấm phím Ctrl+X ngay trong chữ thì được; nút menu chưa nối'],
-                 ['Sao chép', 'Ctrl+C', 'Bấm phím Ctrl+C ngay trong chữ thì được; nút menu chưa nối'],
-                 ['Dán', 'Ctrl+V', 'Chưa làm — dán tại con trỏ khác với “Dán văn bản” ở menu Tệp'],
+                 ['Cắt', 'Ctrl+X'],
+                 ['Sao chép', 'Ctrl+C'],
+                 ['Dán', 'Ctrl+V'],
                  ['Chọn tất cả', 'Ctrl+A'],
                  ['-'],
                  ['Xoá dòng/đoạn trắng', 'Ctrl+Shift+L'],
@@ -133,7 +133,7 @@ const MENUS = [
                  ['Tìm và thay thế', 'Ctrl+H'], ['Soát văn bản', 'Ctrl+K']]],
   ['Chèn', [['Thẻ cảm xúc', 'Alt+1…3'],
             ['Khoảng lặng 1 giây', 'Alt+S', 'Chưa làm'],
-            ['Ngắt đoạn', 'Enter', 'Bấm Enter ngay trong chữ thì được; nút menu chưa nối'],
+            ['Ngắt đoạn', 'Enter'],
             ['-'],
             ['Thêm cách đọc cho từ đang chọn…', '',
              'Chưa làm — mở được Từ điển phát âm, nhưng chưa mang chữ đang chọn sang']]],
@@ -280,7 +280,7 @@ const veThanhTim = () => !S.find ? '' : `
     <input class="onhap tim__o" id="oThay" spellcheck="false" value="${esc(S.chuThay || '')}">
     <button class="nut nut--vien" id="nutThay">Thay thế</button>
     <button class="nut nut--vien" id="nutThayTatCa">Thay tất cả</button>
-    <button class="nut nut--icon tim__dong" id="dongTim">${ic('dong', 10)}</button>
+    <button class="nut nut--icon tim__dong" id="dongTim" title="Đóng">${ic('dong', 10)}</button>
   </div>`;
 
 /* Vì sao lúc này chưa nghe được — trả câu RỖNG khi nghe được bình thường.
@@ -296,6 +296,37 @@ function lyDoKhoa(S) {
   if (!d) return 'Chưa nghe được lúc này';
   const giong = GIONG.find((g) => g.ma === hoSoDangDung(S).giong);
   return d.ten.replace('{giong}', giong ? giong.ten : '');
+}
+
+/* Những đoạn vừa bị Tìm và thay thế đổi chữ: [{ n, chu }] của tệp `ten`. Nhớ cả
+   chữ chứ không chỉ số, vì số đoạn xê dịch ngay khi người dùng tách hay xoá một
+   đoạn phía trên — nghe lại theo số cũ là nghe nhầm đoạn. */
+let doanDaSua = { ten: '', ds: [] };
+
+/** Số thứ tự HIỆN TẠI của những đoạn đã đổi; đoạn nào không còn thì bỏ. */
+function soDoanDaSua() {
+  if (doanDaSua.ten !== tenTepDangXem(S)) return [];
+  const doan = doanDangXem(S, TAI_LIEU);
+  // Hai đoạn có thể trùng chữ nhau, nên mỗi đoạn trên màn hình chỉ nhận một lần.
+  const daNhan = new Set();
+  doanDaSua.ds.slice().sort((a, b) => a.n - b.n).forEach(({ n, chu }) => {
+    if (!chu.trim()) return;
+    const trung = (k) => !daNhan.has(k) && doan[k - 1] && doan[k - 1].chu === chu;
+    const so = trung(n) ? n : doan.findIndex((_, i) => trung(i + 1)) + 1;
+    if (so) daNhan.add(so);
+  });
+  return Array.from(daNhan).sort((a, b) => a - b);
+}
+
+function dienDoanDaSua(mau) {
+  if (!/\{(doanDaDoi|soDoan)\}/.test(mau)) return mau;
+  const so = soDoanDaSua();
+  // Dải chỉ có một dòng: quá năm đoạn thì nêu năm đoạn đầu, phần còn lại đếm gộp.
+  const nhom = so.length > 5 ? so.slice(0, 5).concat(`${so.length - 5} đoạn khác`) : so;
+  const ke = nhom.length > 1
+    ? nhom.slice(0, -1).join(', ') + ' và ' + nhom[nhom.length - 1] : String(nhom[0] || '');
+  return mau.replace('{doanDaDoi}', so.length ? `${so.length} đoạn đã đổi: đoạn ${ke}. ` : '')
+    .replace('{soDoan}', so.length ? `${so.length} đoạn` : 'từ đầu');
 }
 
 function veCanhBao() {
@@ -331,6 +362,31 @@ function veCanhBao() {
   </div>`;
   }
 
+  if (coPython() && moHinh.trangThai === 'dang_tai') {
+    return `
+  <div class="dai">
+    <span class="dai__icon"><span class="xoay"></span></span>
+    <span class="dai__than">
+      <span class="dai__ten">${esc(moHinh.tieuDe || 'Đang mở bộ giọng đọc…')}</span>
+      <div class="dai__noi">Bạn vẫn soạn và sửa văn bản được, chưa nghe được. ${
+        esc(moHinh.ghiChu || '')}</div>
+    </span>
+  </div>`;
+  }
+  /* Đã bỏ qua dải lỗi mà bộ giọng vẫn hỏng: Nghe và Xuất đang bị khóa, phải còn
+     một nút để thử lại chứ không bắt tắt chương trình. */
+  if (coPython() && moHinh.trangThai === 'loi') {
+    return `
+  <div class="dai dai--err">
+    <span class="dai__icon">${ic('canhbao', 18)}</span>
+    <span class="dai__than">
+      <span class="dai__ten">${esc(moHinh.tieuDe || 'Bộ giọng đọc chưa dùng được')}</span>
+      <div class="dai__noi">Văn bản của bạn vẫn còn nguyên. Bấm “Kiểm tra lại” để thử mở bộ giọng lần nữa.</div>
+    </span>
+    <span class="dai__nut"><button class="nut nut--vien" data-loithat="thuLaiMoHinh">Kiểm tra lại</button></span>
+  </div>`;
+  }
+
   const d = DAI_CANH_BAO[S.situation];
   if (!d) return '';
   const giong = GIONG.find((g) => g.ma === hoSoDangDung(S).giong);
@@ -340,11 +396,11 @@ function veCanhBao() {
     <span class="dai__icon">${ic('canhbao', 18)}</span>
     <span class="dai__than">
       <span class="dai__ten">${esc(ten)}</span>
-      <div class="dai__noi">${esc(d.noi)}</div>
+      <div class="dai__noi">${esc(dienDoanDaSua(d.noi))}</div>
     </span>
     <span class="dai__nut">${d.nut.map((n) =>
       `<button class="nut ${n.acc ? 'nut--acc' : 'nut--vien'}"
-               data-canhbao="${esc(n.lam || '')}">${esc(n.nhan)}</button>`).join('')}</span>
+               data-canhbao="${esc(n.lam || '')}">${esc(dienDoanDaSua(n.nhan))}</button>`).join('')}</span>
   </div>`;
 }
 
@@ -364,8 +420,14 @@ const LENH_CANH_BAO = {
   // Bản mẫu nhảy tới đúng chỗ sẽ bị cắt rồi trả màn về bình thường.
   xem_cho_cat: () => dat({ ...S, situation: 'binh_thuong', sel: 9, pos: 9 }),
   nghe_lai_doan_da_sua: () => {
-    dat({ ...S, situation: 'binh_thuong', sel: 4, pos: 4 });
+    const s2 = { ...S, situation: 'binh_thuong' };
+    const so = soDoanDaSua();
+    const viKhoa = lyDoKhoa(s2);
+    if (viKhoa) return moBao(viKhoa, 'Chưa nghe được');
+    if (!so.length) { dat(ngheToanBo(s2)); batDauPhat(); return; }
+    dat(ngheRiengDoan(s2, so[0]));
     batDauPhat();
+    hangNgheLai = { doan: so[0], sau: so.slice(1) };
   },
 };
 
@@ -398,6 +460,40 @@ function thoiSuaTen() {
   suaTenTep = null;
   tenDangGo = null;
   viTriTenDangGo = 0;
+}
+
+/* Ô đổi tên HỒ SƠ, cùng kiểu với ô tên tệp: chữ đang gõ nhớ ngoài DOM vì vẽ lại
+   là ô nhập bị thay bằng ô mới. */
+let suaHoSo = -1;
+let tenHoSoDangGo = null;
+let viTriHoSoDangGo = 0;
+let dangDungLaiMan = false;
+
+function thoiSuaHoSo() {
+  suaHoSo = -1;
+  tenHoSoDangGo = null;
+  viTriHoSoDangGo = 0;
+}
+
+/* Xóa trắng rồi Enter thì giữ tên cũ: hồ sơ không tên là một hàng trống, bấm
+   vào không biết là gì. */
+function doiTenHoSo(i, tenGo) {
+  thoiSuaHoSo();
+  const ten = String(tenGo || '').trim();
+  if (!ten || !S.profiles[i]) return ve();
+  dat({ ...S, profiles: S.profiles.map((p, k) => (k === i ? { ...p, ten } : p)) });
+}
+
+function moODoiTenHoSo(i) {
+  if (!S.profiles[i] || S.rail) return false;
+  thoiSuaTen();
+  thoiSuaHoSo();
+  suaHoSo = i;
+  viTriHoSoDangGo = S.profiles[i].ten.length;
+  ve();
+  const o = $('#oTenHoSo');
+  if (o && o.select) { o.focus(); o.select(); }
+  return true;
 }
 
 /* Tên hiện trên hàng tệp — BA TẦNG, đúng như bản mẫu (nameAt):
@@ -485,21 +581,41 @@ function veCotTrai() {
     const g = GIONG.find((x) => x.ma === h.giong || x.id === h.giong || x.ten === h.giong || (x.ma && h.giong && x.ma.toLowerCase() === h.giong.toLowerCase()));
     const iconTen = ICON_HO_SO[i % ICON_HO_SO.length] || 'tep';
     const on = i === S.profile;
-    const coNutXoa = !laHeThong;
+    const coNutXoa = !laHeThong && S.profiles.length > 1;
+    const tenGiong = g ? g.ten : h.giong || '';
+    const dsTep = S.tabsByProfile[i] || [];
+    // Hồ sơ đang thu: nói nó đang mở tệp nào. Hồ sơ đang chọn đã bung cả cây tệp.
+    const nTep = S.activeByProfile[i] || 0;
+    const tepDangMo = on ? '' : ((S.nhanTep || {})[i] || [])[nTep] || dsTep[nTep] || '';
+
+    if (suaHoSo === i && !S.rail) {
+      return `
+      <div class="hoso-wrap">
+        <div class="hoso hoso--sua${on ? ' dang-dung' : ''}">
+          <span class="hoso__icon">${ic(iconTen, 17)}</span>
+          <input class="hoso__o" id="oTenHoSo" spellcheck="false" aria-label="Tên hồ sơ"
+                 value="${esc(tenHoSoDangGo != null ? tenHoSoDangGo : h.ten)}" data-suahoso="${i}">
+        </div>
+      </div>${veCayTep(i)}`;
+    }
 
     return `
-      <div class="hoso-wrap" style="position:relative;display:flex;align-items:center;margin-bottom:2px">
-        <button class="hoso${on ? ' dang-dung' : ''}" data-hoso="${i}"
-                style="flex:1;text-align:left;padding-right:${coNutXoa ? '32px' : '10px'}">
+      <div class="hoso-wrap">
+        <button class="hoso${on ? ' dang-dung' : ''}${coNutXoa ? ' hoso--cox' : ''}" data-hoso="${i}"
+                title="${esc(`${h.ten} — ${tenGiong} · ${dsTep.length || 1} tệp · nháy đúp để đổi tên`)}">
           <span class="hoso__icon">${ic(iconTen, 17)}</span>
           <span class="hoso__than">
             <span class="hoso__ten">${esc(h.ten)}</span>
-            <span class="hoso__giong">${esc(g ? g.ten : h.giong || '')}</span>
+            <span class="hoso__giong">${g && g.rieng
+              ? `<span class="giong-rieng" title="Giọng bạn tự nhân bản">${ic('nguoi', 12)}</span>` : ''
+              }${esc(tenGiong)}</span>
+            ${tepDangMo ? `<span class="hoso__tep">${ic('tep', 11)}<span>${esc(tepDangMo)}</span></span>` : ''}
           </span>
+          ${tepDangMo ? `<span class="hoso__sotep">${dsTep.length} tệp</span>` : ''}
         </button>
         ${coNutXoa ? `
-          <button class="nut nut--icon" data-xoahoso="${i}" title="Xóa hồ sơ tùy biến này"
-                  style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--txt3);border-radius:4px;border:none;background:transparent;cursor:pointer;z-index:2">
+          <button class="hoso__xoa" data-xoahoso="${i}" title="Xoá hồ sơ này"
+                  aria-label="Xoá hồ sơ ${esc(h.ten)}">
             ${ic('dong', 10)}
           </button>` : ''}
       </div>${veCayTep(i)}`;
@@ -531,12 +647,15 @@ function veCotTrai() {
       ` : ''}
 
       <button class="nut trai__lienket nhan-chu" data-lenh="Tạo hồ sơ mới" style="margin-top:8px"
-              title="Tạo hồ sơ đọc mới từ mẫu chuẩn">
+              title="Tạo hồ sơ đọc mới">
         ${ic('cong', 14)}<span>Tạo hồ sơ mới</span></button>
     </div>
     <div class="trai__chan">
       <button class="nut trai__lienket" data-lenh="Thư viện giọng" title="Thư viện giọng">
         ${ic('micro')}<span class="nhan-chu">Thư viện giọng</span></button>
+      <button class="nut trai__lienket" data-lenh="Văn bản ghép"
+              title="Ghép phần tĩnh với danh sách từ Google Sheet">
+        ${ic('ghep')}<span class="nhan-chu">Văn bản ghép</span></button>
       <button class="nut trai__lienket" data-lenh="Cài đặt" title="Cài đặt">
         ${ic('banhrang')}<span class="nhan-chu">Cài đặt</span></button>
     </div>
@@ -547,16 +666,26 @@ function veCotTrai() {
 
 function veVungDoc() {
   const doan = doanDangXem(S, TAI_LIEU);
-  if (!doan.length) return `<div class="doc">${veRong()}</div>`;
+  if (!doan.length) {
+    return `<div class="doc">
+    <div class="doc__dau"><span class="doc__thongke">Chưa có văn bản</span></div>
+    ${veRong()}</div>`;
+  }
   ketQuaDangVe = S.man === 'soat' && S.view !== 'dang_doc' ? tomTatSoat(S, ketQuaSoat()).conLai : null;
 
   return `
   <div class="doc">
     <div class="doc__dau">
+      <span class="doc__tep">${ic('tep', 14)}<span>${
+        esc(tenHienThi(tabDangMo(S), S.activeByProfile[S.profile]))}</span></span>
+      <span class="doc__ngan"></span>
       <span class="doc__thongke">${esc(thongKe(doan))}</span>
+      ${veChipGhep(doan)}
       <!-- Gợi ý phải tả đúng thao tác hiện có. Câu cũ bảo "bấm số đoạn" trong
            khi số đã thôi làm nút là chỉ đường sai, còn hại hơn không ghi gì. -->
-      <span class="doc__goiy">Bấm vào chữ để sửa như Notepad · nút ▶ bên phải để nghe riêng đoạn</span>
+      <span class="doc__goiy">${doan.some((_, i) => laDoanDong(i + 1))
+        ? `Vạch xanh: ${loaiTepDangXem() === 'congduc' ? 'từ danh sách tên' : 'từ bảng tính'} · nút ▶ bên phải để nghe riêng đoạn`
+        : 'Bấm vào chữ để sửa như Notepad · nút ▶ bên phải để nghe riêng đoạn'}</span>
     </div>
     <div class="doc__cuon" id="cuon">
       ${doan.map((d, i) => veDoan(d, i + 1)).join('')}
@@ -566,8 +695,35 @@ function veVungDoc() {
   </div>`;
 }
 
+/* Nhãn "Bản ghép" chỉ đếm những đoạn được đánh dấu là từ bảng tính. Không đoạn
+   nào mang dấu thì không ghi số, chứ không đoán. */
+function veChipGhep(doan) {
+  if (loaiTepDangXem() !== 'ghep') return '';
+  const so = doan.filter((d) => d && d.dong).length;
+  return `<button class="doc__ghep" data-lenh="Văn bản ghép (Live Data)…"
+    title="Mở mẫu ghép để sửa mẫu câu, nguồn dữ liệu và cách đọc từng cột"
+    ><span class="chip">${ic('ghep', 12)}Bản ghép${so ? ` · ${so} dòng` : ''}</span></button>`;
+}
+
+/* Đoạn do bảng tính hay danh sách tên sinh ra: sửa tay ở đây là sửa mất công,
+   lần lấy dữ liệu sau (hoặc lúc đọc) máy dựng lại từ nguồn và chữ sửa biến mất. */
+function laDoanDong(n) {
+  if (loaiTepDangXem() === 'congduc') return true;
+  const d = doanDangXem(S, TAI_LIEU)[n - 1];
+  return !!(d && d.dong);
+}
+
+function veLoiDoanDong() {
+  return `<span class="doan__khoa">${loaiTepDangXem() === 'congduc'
+    ? 'Dòng này lấy từ danh sách tên, không sửa trực tiếp ở đây. Muốn đổi thì sửa tệp danh sách rồi mở lại.'
+    : `Đoạn này do bảng tính sinh ra, không sửa trực tiếp ở đây.
+       <button class="doan__suamau" data-lenh="Văn bản ghép (Live Data)…">Sửa mẫu câu ›</button>`}</span>`;
+}
+
 function veDoan(d, n) {
   const cls = ['doan'];
+  const dong = laDoanDong(n);
+  if (dong) cls.push('doan--dong');
   if (d.kieu === 'head') cls.push('doan--tieude');
   if (d.kieu === 'blank') cls.push('doan--trong');
   if (S.view === 'dang_doc' && n === S.pos) cls.push('dang-doc');
@@ -599,7 +755,7 @@ function veDoan(d, n) {
      viết lại 60 lần một giây là hai bên giẫm chân nhau.
 
      plaintext-only để dán từ web vào không kéo theo cả đống thẻ HTML. */
-  const suaDuoc = S.view !== 'dang_doc' && d.kieu !== 'blank';
+  const suaDuoc = S.view !== 'dang_doc' && d.kieu !== 'blank' && !dong;
 
   /* Đang đọc thì không gạch: nhịp tô chữ bọc lại từng chữ trong ô này. */
   let chuHien = esc(d.chu);
@@ -612,14 +768,13 @@ function veDoan(d, n) {
 
   return `<div class="${cls.join(' ')}" data-doan="${n}">
     <span class="doan__so">${
-      dangCho ? '<span class="xoay xoay--nho" style="display:inline-block"></span>'
-              : n}</span>
+      dangCho ? '<span class="xoay xoay--nho"></span>' : ''}${n}</span>
     <!-- data-doan đủ để nhịp đọc gạt lớp trên từng đoạn mà không dựng lại DOM -->
     <span class="doan__than">${d.kieu === 'blank' ? '' :
       `${the ? `<span class="doan__the" contenteditable="false" data-gothe="${n}"
              title="Bấm để gỡ thẻ cảm xúc">${esc(the)}</span>` : ''}<span
           class="doan__chu"${suaDuoc ? ' contenteditable="true" spellcheck="false"' : ''}
-         >${chuHien}</span>`}</span>${nhanSoat}${
+         >${chuHien}</span>${dong && n === S.sel ? veLoiDoanDong() : ''}`}</span>${nhanSoat}${
     coPlay ? `
     <button class="doan__play${viKhoa ? ' la-khoa' : ''}" data-nghe="${n}"
             title="${esc(viKhoa
@@ -634,7 +789,7 @@ const veRong = () => {
     <div class="rong__icon">${ic('danto', 52)}</div>
     <div class="rong__ten">Dán văn bản vào đây để bắt đầu</div>
     <div class="rong__phu">
-      Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .rtf vào cửa sổ này.<br>
+      Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .xlsx vào cửa sổ này.<br>
       Hồ sơ đang chọn: <b>${esc(h.ten)}</b> — ${esc(g ? g.ten : '')}.
     </div>
     <div class="rong__nut">
@@ -732,6 +887,91 @@ function doanGioiTinhGiong(giongMa) {
 
 // ---------------------------------------------------------------- cột phải
 
+function veChuY(chuY) {
+  const cau = !doanDangXem(S, TAI_LIEU).length ? 'Chưa có văn bản để soát.'
+    : chuY.tomTat || 'Bấm Soát văn bản để xem những chỗ máy dễ đọc sai.';
+  return `<div class="chuy__cau">${esc(cau)}</div>
+      <div style="margin-top:8px">
+        ${chuY.loai.map((l, i) => `<button class="chuy__dong" data-chuy="${i}"
+                title="${esc(l.viDu || `Tới đoạn ${l.doan[0]}`)}">
+          <span class="cham${l.nang ? ' cham--err' : ''}"></span>
+          <span class="chuy__ten">${esc(l.ten)}</span>
+          <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
+      </div>`;
+}
+
+/* Số liệu thẻ Cần chú ý TÍNH TỪ VĂN BẢN ĐANG XEM, cùng bộ soát với màn Soát văn
+   bản. Tính trên bản chép gửi kèm, không đụng bài máy đọc đang giữ, nên chạy
+   được cả lúc đang đọc. */
+const CHO_CHU_Y_MS = 700;
+let henGioChuY = 0;
+let soPhienChuY = 0;
+let chuYTheo = { doan: null, man: '' };
+
+function henChuY() {
+  soPhienChuY += 1;
+  clearTimeout(henGioChuY);
+  henGioChuY = setTimeout(tinhChuY, CHO_CHU_Y_MS);
+}
+
+/* Gắn vào dat(): đổi tệp, đổi đoạn, hay quay về từ màn khác (có thể vừa dạy từ
+   mới) thì tính lại; những lần vẽ khác thì thôi. */
+function soatLaiNeuDoi() {
+  const doan = doanDangXem(S, TAI_LIEU);
+  if (chuYTheo.doan === doan && chuYTheo.man === S.man) return;
+  chuYTheo = { doan, man: S.man };
+  if (doan.length && S.man === 'chinh' && coPython()) henChuY();
+}
+
+function gomChuY(kq) {
+  const ten = { viettat: 'Chữ viết tắt chưa dạy máy đọc', kytu: 'Ký tự máy không đọc được' };
+  const loai = [];
+  (kq.vanDe || []).forEach((v) => {
+    let l = loai.find((x) => x.ma === v.loai);
+    if (!l) {
+      l = { ma: v.loai, ten: ten[v.loai] || v.tieuDe, nang: v.muc === 'nang', dem: 0, doan: [],
+            viDu: `Đoạn ${v.doan}: ${v.tieuDe}` };
+      loai.push(l);
+    }
+    l.dem += 1;
+    l.doan.push(v.doan);
+  });
+  const tong = (kq.vanDe || []).length;
+  return { loai, tomTat: !tong ? 'Không thấy chỗ nào máy dễ đọc sai.'
+    : `${tong} chỗ cần chú ý, ${kq.nang
+      ? `trong đó ${kq.nang} lỗi nên sửa trước khi xuất.` : 'không có lỗi nào bắt buộc sửa.'}` };
+}
+
+async function tinhChuY() {
+  const ten = tenTepDangXem(S);
+  const t = TAI_LIEU[ten];
+  // Danh sách tên: câu máy đọc dựng từ mẫu, soi chữ trên màn hình là soi nhầm thứ.
+  if (!t || !t.doan.length || !coPython() || loaiTepDangXem() === 'congduc') return;
+  const phien = soPhienChuY;
+  let kq = null;
+  try { kq = await api('moi_chu_y', t.doan.map((d) => ({ chu: d.chu }))); } catch (e) { return; }
+  // Trong lúc chờ mà văn bản đổi thì kết quả này nói về bản cũ, bỏ.
+  if (!kq || phien !== soPhienChuY || TAI_LIEU[ten] !== t) return;
+  t.chuY = gomChuY(kq);
+  // Chỉ thay ruột thẻ, KHÔNG vẽ lại cả trang: người dùng có thể đang gõ.
+  const o = tenTepDangXem(S) === ten && $('#chuY');
+  if (o) o.innerHTML = veChuY(t.chuY);
+}
+
+/* Tiến độ mở bộ giọng. Phần trăm chỉ in khi Python có gửi; không có thì thanh
+   chạy qua lại — nói "đang làm" mà không bịa ra con số. */
+function veTienDoGiong(mau) {
+  const that = coPython() && moHinh.trangThai === 'dang_tai';
+  if (!mau && !that) return '';
+  const pt = that ? moHinh.phanTram || 0 : DAI_CANH_BAO.giong_dang_tai.phanTram;
+  return `<div class="tiendo">
+    <div class="tiendo__hang"><span>${esc(that ? moHinh.tieuDe : 'Đang tải giọng về máy…')}</span>${
+      pt ? `<span>${pt}%</span>` : ''}</div>
+    <div class="tiendo__thanh${pt ? '' : ' tiendo__thanh--cho'}"><i${
+      pt ? ` style="width:${Math.min(100, pt)}%"` : ''}></i></div>
+  </div>`;
+}
+
 function veCotPhai() {
   const h = hoSoDangDung(S);
   const tgtLang = h.ngonNgu || 'vi';
@@ -795,7 +1035,9 @@ function veCotPhai() {
         <div class="giong-hang">
           <button class="chon" id="oGiong"
                   title="${esc(g ? g.ten + (g.ngan ? ' — ' + g.ngan : '') : '')}">
-            ${ic('micro')}<span class="chon__gt">${esc(g ? g.ten : '')}</span>
+            ${g && g.rieng
+              ? `<span class="giong-rieng" title="Giọng bạn tự nhân bản">${ic('nguoi', 13)}</span>`
+              : ic('micro')}<span class="chon__gt">${esc(g ? g.ten : '')}</span>
             <span class="chon__mui">${ic('mui', 13)}</span></button>
           <button class="nut nut--nghemau${S.mauDangPhat ? ' nut--dang' : ' nut--acc-soft'}" id="ngheMau"
                   title="${S.mauDangPhat ? 'Đang đọc thử — bấm để dừng (Ctrl+M)'
@@ -804,9 +1046,7 @@ function veCotPhai() {
         </div>
         ${S.mauDangPhat ? `<div class="mau-dang-phat">
           <span class="cham cham--acc"></span>Đang phát mẫu ${esc(g ? g.ten : '')}…</div>` : ''}
-        ${dangTai ? `<div style="margin-top:8px">
-          <div class="phat__tien" style="width:100%"><i style="width:62%"></i></div>
-          <div class="c-nho" style="margin-top:4px">Đang tải · 62%</div></div>` : ''}
+        ${veTienDoGiong(dangTai)}
         ${S.voiceOpen ? veRoiGiong() : ''}
       </div>
       <div class="the__ngan"></div>
@@ -820,14 +1060,7 @@ function veCotPhai() {
     </div>
     ${!chuY ? '' : `<div class="the"><div class="the__phan">
       <div class="the__nhan">Cần chú ý</div>
-      <div class="chuy__cau">${esc(cauChuY())}</div>
-      <div style="margin-top:8px">
-        ${loaiChuY().map((l) => `<button class="chuy__dong" data-chuy="${esc(l.ma)}"
-            title="Chỉ xem loại này trong bảng kết quả soát">
-          <span class="cham cham--${l.nang ? 'err' : 'warn'}"></span>
-          <span class="chuy__ten">${esc(l.ten)}</span>
-          <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
-      </div>
+      <div id="chuY">${veChuY(chuY)}</div>
       <div class="chuy__chan">
         <button class="nut nut--vien" data-lenh="Soát văn bản"
                 title="Mở màn hình soát văn bản">Soát văn bản</button>
@@ -882,6 +1115,12 @@ const TRUOT = [
   ['amLuong', 'Âm lượng', 0, 100, (v) => v + '%'],
 ];
 
+const LOI_TRUOT = {
+  tocDo: 'Từ -50% đến +100%',
+  caoDo: 'Từ -12 đến +12 nửa cung',
+  amLuong: 'Từ 0% đến 100%',
+};
+
 const veThanhChinh = (h) => {
   const cur = (h && h.chinh) || { tocDo: 0, caoDo: 0, amLuong: 100 };
   const curStyle = (h && h.phongCach) || 'Tự nhiên';
@@ -906,7 +1145,8 @@ const veThanhChinh = (h) => {
       return `<div class="chinh__truot">
         <div class="chinh__hang"><span class="chinh__ten">${ten}</span>
           <span class="chinh__gt">${hien(v)}</span></div>
-        <button class="truot" data-truot="${khoa}">
+        <button class="truot" data-truot="${khoa}" title="${LOI_TRUOT[khoa]}"
+                aria-label="${ten}: ${hien(v)}">
           <span class="truot__ranh"></span>
           <span class="truot__day" style="width:${pct}%"></span>
           <span class="truot__num" style="left:${pct}%"></span></button>
@@ -1114,8 +1354,8 @@ function veThanhPhat() {
   const coPhuDe = h && h.ngonNgu && h.ngonNgu !== 'vi';
 
   return `<div class="phat">
-    <button class="nut phat__nut phat__nut--acc" data-lenh="Tạm dừng">${ic('tamdung', 15)}</button>
-    <button class="nut phat__nut" data-lenh="Dừng">${ic('dunghan', 13)}</button>
+    <button class="nut phat__nut phat__nut--acc" data-lenh="Tạm dừng" title="Tạm dừng (Space)">${ic('tamdung', 15)}</button>
+    <button class="nut phat__nut" data-lenh="Dừng" title="Dừng (Ctrl+.)">${ic('dunghan', 13)}</button>
     <span class="phat__dong" id="phatDong">${S.mode === 'one'
       ? `Đang nghe riêng đoạn ${S.pos}` : `Đang đọc đoạn ${S.pos}/${doan.length}`}</span>
     <span class="phat__gio" id="phatGio">${dongHo(daNghe)} / ${dongHo(tong)}</span>
@@ -1159,6 +1399,15 @@ function thongKeTaiLieu(S, TAI_LIEU) {
   return { tongDoan: dsThuc.length, tongTu, thoiLuongStr };
 }
 
+/* Vế trái thanh trạng thái. Bài trống thì nói trống, đừng in "Đoạn 1" của một
+   bài không có đoạn nào. Một hàm cho cả ba chỗ ghi: vẽ lại, gõ chữ, nhịp đọc. */
+function chuViTri() {
+  const tk = thongKeTaiLieu(S, TAI_LIEU);
+  if (!tk.tongTu) return 'Chưa có văn bản';
+  const soDoan = S.view === 'dang_doc' ? S.pos : (S.sel || 1);
+  return `Đoạn ${soDoan}/${tk.tongDoan} · ${tk.tongTu.toLocaleString('vi-VN')} từ (~${tk.thoiLuongStr})`;
+}
+
 function veTrangThai() {
   const h = hoSoDangDung(S);
   const g = GIONG.find((x) => x.ma === h.giong);
@@ -1170,19 +1419,14 @@ function veTrangThai() {
       ? { cham: moHinh.trangThai === 'loi' ? 'err' : 'warn',
           nhan: moHinh.tieuDe + (moHinh.phanTram ? ` · ${moHinh.phanTram}%` : '') }
       : (NHAN_MAY_DOC[S.situation] || NHAN_MAY_DOC.binh_thuong);
-  const soDoan = S.view === 'dang_doc' ? S.pos : S.sel;
-  const tk = thongKeTaiLieu(S, TAI_LIEU);
-  const ttSoStr = tk.tongTu > 0
-    ? `Đoạn ${soDoan}/${tk.tongDoan} · ${tk.tongTu.toLocaleString('vi-VN')} từ (~${tk.thoiLuongStr})`
-    : 'Chưa có văn bản';
 
   return `<div class="trangthai">
-    <span class="trangthai__so" id="ttSo">${esc(ttSoStr)}</span>
+    <span class="trangthai__so" id="ttSo">${esc(chuViTri())}</span>
     <span class="trangthai__phai">
       <span class="cham cham--${m.cham}"></span>
       <span id="ttNhan">${esc(m.nhan.replace('{giong}', g ? g.ten : ''))}</span>
       <span class="trangthai__ngan"></span>
-      <span>${esc(chuDaSoat())}<span id="ttLuu">${veTinhTrangLuu()}</span>Hồ sơ: ${esc(h.ten)}</span>
+      <span>${esc(chuDaSoat())}<span id="ttLuu">${doanDangXem(S, TAI_LIEU).length ? veTinhTrangLuu() : ''}</span>Hồ sơ: ${esc(h.ten)}</span>
     </span>
   </div>`;
 }
@@ -1257,6 +1501,7 @@ function ve() {
   const toan = MAN_TOAN_CUA_SO[S.man];
   // Vào Từ điển, Cài đặt… là cách đọc có thể đổi mà chữ không đổi: phải soát lại.
   if (toan) boKetQuaSoat();
+  dangDungLaiMan = true;
   $('#goc').innerHTML = toan
     /* Màn đứng riêng: bỏ hết khung của màn chính — không thanh menu, không thanh
        công cụ, không dải tệp, không hai cột, không dải phát. Chỉ còn thanh tiêu
@@ -1271,6 +1516,8 @@ function ve() {
       veGiua()}${veCotPhai()}</div>
     ${veTrangThai()}`;
 
+  dangDungLaiMan = false;
+
   if ($('#oTim')) $('#oTim').focus();
   /* Trả tiêu điểm về ô tên tệp sau mỗi lần dựng lại HTML, kèm đúng vị trí con
      trỏ. Thiếu đoạn này thì người dùng đang gõ tên mà máy sang đoạn đọc mới là
@@ -1281,6 +1528,13 @@ function ve() {
     if (oTen && oTen.focus) {
       oTen.focus();
       if (oTen.setSelectionRange) oTen.setSelectionRange(viTriTenDangGo, viTriTenDangGo);
+    }
+  }
+  if (suaHoSo >= 0) {
+    const oHoSo = $('#oTenHoSo');
+    if (oHoSo && oHoSo.focus) {
+      oHoSo.focus();
+      if (oHoSo.setSelectionRange) oHoSo.setSelectionRange(viTriHoSoDangGo, viTriHoSoDangGo);
     }
   }
   ganLaiCache();
@@ -1624,7 +1878,7 @@ function guiChinhAm() {
   }
 }
 
-const dat = (moi) => { S = moi; ve(); henLuuHoSo(); guiChinhAm(); };
+const dat = (moi) => { S = moi; ve(); henLuuHoSo(); guiChinhAm(); soatLaiNeuDoi(); };
 
 // ---------------------------------------------------------------- nhịp đọc
 
@@ -1874,7 +2128,7 @@ function veNhipDoc() {
         ? `Đang nghe riêng đoạn ${S.pos}` : `Đang đọc đoạn ${S.pos}/${doan.length}`;
     }
     const tt = $('#ttSo');
-    if (tt) tt.textContent = `Đoạn ${S.pos}`;
+    if (tt) tt.textContent = chuViTri();
   }
 
   // --- mỗi nhịp: đồng hồ và thanh tiến trình, hai node ---
@@ -1910,6 +2164,20 @@ function doanKeTiep(doan, tu) {
                 duyệt mà không phải bật cả engine.
 
    Cùng một mã cho cả hai, không đẻ ra hai bản phải đồng bộ với nhau. */
+
+/* Hàng chờ của nút "Nghe lại N đoạn": đang nghe riêng `doan`, hết thì tới `sau`.
+   Nghe đoạn khác, dừng, lỗi hay đổi tệp là hàng chờ tự mất tác dụng. */
+let hangNgheLai = null;
+
+/** Đoạn kế trong hàng chờ, 0 = không có gì để nghe tiếp. Gọi lúc MỘT đoạn vừa hết. */
+function doanNgheLaiKe() {
+  const h = hangNgheLai;
+  hangNgheLai = null;
+  if (!h || S.mode !== 'one' || S.view !== 'dang_doc' || S.pos !== h.doan) return 0;
+  const ke = h.sau.find((n) => n <= doanDangXem(S, TAI_LIEU).length) || 0;
+  if (ke) hangNgheLai = { doan: ke, sau: h.sau.filter((n) => n > ke) };
+  return ke;
+}
 
 async function batDauPhat(tiepTuc = false) {
   clearInterval(dongHoPhat);
@@ -1960,7 +2228,14 @@ async function batDauPhat(tiepTuc = false) {
     if (giayDoanNay < dai) { veNhipDoc(); return; }
 
     // Nghe riêng thì hết đoạn là dừng, không chạy tiếp.
-    if (S.mode === 'one') { dungPhat(); return; }
+    if (S.mode === 'one') {
+      const tiep = doanNgheLaiKe();
+      if (!tiep) { dungPhat(); return; }
+      S = ngheRiengDoan(S, tiep);
+      giayDoanNay = 0;
+      veNhipDoc();
+      return;
+    }
     const ke = doanKeTiep(doan, S.pos);
     if (!ke) { dungPhat(); return; }
 
@@ -1973,6 +2248,7 @@ async function batDauPhat(tiepTuc = false) {
 }
 
 function dungPhat() {
+  hangNgheLai = null;
   if (S.dangNgheThu) dungNgheThu();
   clearInterval(dongHoPhat);
   pythonLai = false;
@@ -2099,6 +2375,69 @@ async function moDanhSach() {
   datTaiLieu(await api('moi_mo_danh_sach'));
 }
 
+/* KÉO THẢ TỆP. Không chặn thì WebView2 rời hẳn giao diện để mở tệp ấy như một
+   trang web, và người dùng không có nút nào để quay về. Nên chặn ở MỌI màn, còn
+   mở tệp thì chỉ ở màn hình chính. Chỉ đụng khi đang kéo TỆP: kéo một đoạn chữ
+   trong bài là việc của trình duyệt. */
+let dangKeoTep = false;
+const laKeoTep = (e) =>
+  Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+
+/** Vì sao lúc này chưa nhận tệp thả; rỗng = nhận được. */
+function lyDoKhongNhanTha() {
+  if (S.man !== 'chinh' && S.man !== 'soat') return 'Hãy quay lại màn hình chính rồi thả tệp.';
+  if (S.exportOpen || S.hopTin || S.gdocOpen || S.dayTuOpen)
+    return 'Hãy đóng hộp đang mở rồi thả tệp.';
+  if (!coPython()) return 'Thả tệp cần chạy bằng GiongViet.py.';
+  return '';
+}
+
+function thoiKeoTep() {
+  dangKeoTep = false;
+  delete document.documentElement.dataset.keoTha;
+}
+
+async function moTepTha(danhSach) {
+  const vi = lyDoKhongNhanTha();
+  if (vi) { moBao(vi); return; }
+  const tep = Array.from(danhSach || []);
+  if (!tep.length) return;
+  try {
+    window.chrome.webview.postMessageWithAdditionalObjects('FilesDropped', danhSach);
+  } catch (loi) {
+    moBao('Chưa lấy được tệp vừa thả. Hãy bấm Mở tệp rồi chọn tệp đó.');
+    return;
+  }
+  const hong = [];
+  for (const t of tep.map((x) => x.name)) {
+    let kq;
+    try { kq = await api('moi_mo_tep_tha', t); } catch (loi) { kq = null; }
+    if (!kq || kq.loi) { hong.push(`${t}: ${(kq && kq.loi) || 'chưa mở được.'}`); continue; }
+    // Hàng đang xem có chữ thì mở ở hàng MỚI, không đè lên bài đang soạn.
+    if (tenTepDangXem(S) || doanDangXem(S, TAI_LIEU).length) chuyenSang(themTab(S));
+    datTaiLieu(kq);
+  }
+  if (hong.length) moBao(hong.join(' '), 'Chưa mở được tệp', 0);
+}
+
+document.addEventListener('dragover', (e) => {
+  if (!laKeoTep(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = lyDoKhongNhanTha() ? 'none' : 'copy';
+  if (dangKeoTep) return;
+  dangKeoTep = true;
+  if (coPython()) Promise.resolve(api('moi_bat_keo_tha')).catch(() => {});
+  if (!lyDoKhongNhanTha()) document.documentElement.dataset.keoTha = '1';
+});
+// relatedTarget rỗng = con trỏ ra khỏi cửa sổ; khác rỗng chỉ là sang ô bên cạnh.
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) thoiKeoTep(); });
+document.addEventListener('drop', (e) => {
+  if (!laKeoTep(e)) return;
+  e.preventDefault();
+  thoiKeoTep();
+  return moTepTha(e.dataTransfer.files);
+});
+
 // ---------------------------------------------------------------- tìm và thay thế
 
 let ketQuaTim = [];     // [{doan, viTri}] các chỗ khớp
@@ -2134,22 +2473,62 @@ function thayThe(tim, thay, tatCa) {
   if (!t) return 0;
 
   let dem = 0;
-  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), tatCa ? 'gi' : 'i');
-  const batDau = tatCa ? 0 : Math.max(0, (ketQuaTim[timThu] || {}).doan - 1);
-  for (let i = batDau; i < t.doan.length; i++) {
-    if (!re.test(t.doan[i].chu)) continue;
+  /* Thay bằng HÀM chứ không bằng chuỗi: chuỗi thay có "$&" hay "$1" thì replace
+     hiểu là mã riêng của nó, gõ "giá $1" ra chữ khác. */
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const doiMoi = [];
+  const ghi = (i, chu) => {
+    if (!doiMoi.length) ghiLichSu(ten, t.doan);
+    t.doan[i] = { ...t.doan[i], chu };
+    doiMoi.push({ n: i + 1, chu });
+  };
+  /* Thay MỘT chỗ thì thay đúng chỗ đang đứng. Danh sách chỗ khớp có thể đã cũ
+     (người dùng vừa gõ thêm), nên phải soi lại chữ tại đúng vị trí ấy trước. */
+  const dangDung = ketQuaTim[timThu];
+  const chuO = (dangDung && t.doan[dangDung.doan - 1] && t.doan[dangDung.doan - 1].chu) || '';
+  const dungChoCu = !tatCa && !!chuO && !laDoanDong(dangDung.doan)
+    && chuO.slice(dangDung.viTri, dangDung.viTri + q.length).toLowerCase() === q.toLowerCase();
+  let choThay = 0;
+  if (dungChoCu) {
+    choThay = dangDung.viTri;
+    ghi(dangDung.doan - 1, chuO.slice(0, choThay) + (thay || '') + chuO.slice(choThay + q.length));
+    dem = 1;
+  }
+  const batDau = tatCa ? 0 : Math.max(0, ((dangDung || {}).doan || 1) - 1);
+  for (let i = batDau; i < t.doan.length && (tatCa || !dem); i++) {
+    if (laDoanDong(i + 1)) continue;
     const truoc = t.doan[i].chu;
-    t.doan[i] = { ...t.doan[i], chu: truoc.replace(re, thay || '') };
-    dem += tatCa ? (truoc.match(new RegExp(re.source, 'gi')) || []).length : 1;
-    if (!tatCa) break;
+    let trongDoan = 0;
+    const sau = truoc.replace(re, (cu, viTri) => {
+      if (!tatCa && trongDoan) return cu;
+      choThay = viTri;
+      trongDoan += 1;
+      return thay || '';
+    });
+    if (!trongDoan) continue;
+    ghi(i, sau);
+    dem += trongDoan;
   }
   if (dem) {
+    // Dải đang hiện thì cộng dồn; chưa hiện thì đây là một lượt sửa mới.
+    const cu = S.situation === 'am_thanh_cu' && doanDaSua.ten === ten ? doanDaSua.ds : [];
+    const daDoi = new Set(doiMoi.map((x) => x.n));
     danhDauSua();
+    henChuY();
     dungPhat();
     // Sửa văn bản xong thì bản âm thanh đã nghe là bản cũ — đúng tình huống 5.
-    dat({ ...S, situation: 'am_thanh_cu' });
+    doanDaSua = { ten, ds: cu.filter((x) => !daDoi.has(x.n)).concat(doiMoi) };
     chayTim(q);
-    guiDoanSangPython();
+    // Thay xong một chỗ thì đứng sẵn ở chỗ KẾ, bấm Thay thế lần nữa là thay tiếp.
+    if (!tatCa && ketQuaTim.length) {
+      const d = doiMoi[0].n, v = choThay + (thay || '').length;
+      timThu = Math.max(0, ketQuaTim.findIndex(
+        (x) => x.doan > d || (x.doan === d && x.viTri >= v)));
+    }
+    dat({ ...S, situation: 'am_thanh_cu' });
+    /* ÉP gửi: dấu vân của tài liệu chỉ đếm số chữ, thay bằng chữ dài bằng đúng
+       chữ cũ thì nó tưởng không có gì đổi và loa đọc bản cũ. */
+    guiDoanSangPython(true);
   }
   return dem;
 }
@@ -2938,7 +3317,7 @@ const LENH = {
       { ten: 'Pháp quy & Hành chính', giong: 'xuan-vinh', chinh: { tocDo: 0, caoDo: 0, amLuong: 100 }, phongCach: 'Tin tức - thông báo' },
     ];
     const mauChon = SO_MAU[S.profiles.length % SO_MAU.length];
-    const tenMoi = `${mauChon.ten} (${S.profiles.length + 1})`;
+    const tenMoi = `Hồ sơ mới ${S.profiles.length + 1}`;
     const moi = {
       ma: 'moi-' + Date.now(),
       ten: tenMoi,
@@ -2957,14 +3336,28 @@ const LENH = {
       profile: i,
       view: 'san_sang',
       pos: 1,
-      sel: 1
+      sel: 1,
+      man: 'chinh',
+      rail: false          // cột đang thu gọn thì mở ra, không thì không có chỗ gõ tên
     });
-    moBao(`Đã tạo hồ sơ "${tenMoi}"`, 'Tạo hồ sơ mới', 4000);
+    moODoiTenHoSo(i);
   },
   'Soát văn bản': () => moManSoat(),
   'Soát lại': () => moManSoat(S.soatTab),
   'Chỗ cần chú ý': () => moManSoat('chuy'),
   'Văn bản sau chuẩn hoá': () => moManSoat('chuanhoa'),
+  'Hoàn tác': () => {
+    dat(dongHetMenu(S));
+    if (!hoanTac(tenTepDangXem(S))) moBao('Chưa có thao tác nào để hoàn tác.', 'Hoàn tác');
+  },
+  'Làm lại': () => {
+    dat(dongHetMenu(S));
+    if (!lamLai(tenTepDangXem(S))) moBao('Chưa có thao tác nào để làm lại.', 'Làm lại');
+  },
+  'Cắt': () => catChu(),
+  'Sao chép': () => saoChepChu(),
+  'Dán': () => danTaiCho(),
+  'Ngắt đoạn': () => ngatDoanTaiCho(),
   'Chọn tất cả': () => { dat(dongHetMenu(S)); chonTatCa(); },
   'Xoá dòng/đoạn trắng': () => xoaDongTrang(),
   'Xoá dòng trống': () => xoaDongTrang(),
@@ -3151,9 +3544,32 @@ async function luuVanBan(ten = tenTepDangXem(S)) {
   return !!(kq && kq.ten);
 }
 
+function goTheDoan(so) {
+  const tep = tenTepDangXem(S);
+  const cua = { ...(S.chips[tep] || {}) };
+  delete cua[so];
+  dat({ ...S, chips: { ...S.chips, [tep]: cua } });
+}
+
+/* Menu đang mở mà bấm sang một NÚT khác thì cất menu đi rồi nút ấy làm việc của
+   nó. Chỉ gỡ bảng menu khỏi màn chứ không vẽ lại cả màn: vẽ lại là chính cái nút
+   vừa bấm bị thay bằng nút mới, cú bấm rơi vào hư không. */
+function catMenuNeuBamNutKhac(e) {
+  const t = (s) => e.target.closest(s);
+  const menuMo = S.menu >= 0 && !t('.menu');
+  const theMo = S.tags && !t('#nutThe') && !t('.congcu__roi');
+  if (!t('button') || (!menuMo && !theMo)) return;
+  S = { ...S, menu: menuMo ? -1 : S.menu, tags: theMo ? false : S.tags };
+  document.querySelectorAll(menuMo ? '.menu__roi' : '.congcu__roi')
+    .forEach((o) => o.remove && o.remove());
+  document.querySelectorAll('.menu__muc.dang-mo')
+    .forEach((o) => menuMo && o.classList.remove('dang-mo'));
+}
+
 document.addEventListener('click', async (e) => {
   const t = (s) => e.target.closest(s);
   let n;
+  catMenuNeuBamNutKhac(e);
 
   /* Nút trên dải LỖI THẬT. Mã việc do Python gửi kèm, và bên ấy đã có sẵn
      xu_ly_loi(act) từ bản cũ: thuLaiMoHinh nạp lại bộ giọng, docTiep đọc tiếp
@@ -3179,6 +3595,7 @@ document.addEventListener('click', async (e) => {
                                    thoiSuaTen();
                                    return hoiTruocKhiDongTep(tabDangMo(S)[i],
                                             () => chuyenSang(dongTab(S, i))); }
+  if (t('.hoso__o'))            return;
   if (t('.tep__o'))             return;          // đang gõ tên, đừng cướp cú bấm
   if ((n = t('[data-tep]')))    { const i = +n.dataset.tep;
                                   if (suaTenTep) { thoiSuaTen(); ve(); }
@@ -3205,11 +3622,7 @@ document.addEventListener('click', async (e) => {
   /* Bấm thẻ cảm xúc = gỡ thẻ. Đoạn giữ nguyên, KHÔNG nối lên trên. */
   if ((n = t('[data-gothe]'))) {
     e.stopPropagation();
-    const so = +n.dataset.gothe;
-    const tep = tenTepDangXem(S);
-    const cua = { ...(S.chips[tep] || {}) };
-    delete cua[so];
-    return dat({ ...S, chips: { ...S.chips, [tep]: cua } });
+    return goTheDoan(+n.dataset.gothe);
   }
   if ((n = t('[data-nghe]'))) {
     e.stopPropagation();
@@ -3249,6 +3662,7 @@ document.addEventListener('click', async (e) => {
     return moBao(vi || 'Chưa dùng được lúc này', 'Chưa dùng được');
   }
   if (t('#nutXuat'))            return yeuCauXuat();
+  if (t('#bDongX'))             return dat({ ...S, toast: false });
   if (t('#bDong'))              return dat({ ...S, toast: false });
   if ((n = t('[data-baonut]'))) {
     const bam = baoGiongBam[n.dataset.baonut];
@@ -3756,9 +4170,19 @@ document.addEventListener('click', async (e) => {
     const idx = parseInt(n.dataset.xoahoso, 10);
     if (isNaN(idx) || S.profiles.length <= 1) return;
     const tenHoSo = S.profiles[idx].ten;
+    thoiSuaHoSo();
+    const tepNoiKhac = Object.keys(S.tabsByProfile)
+      .filter((k) => +k !== idx).flatMap((k) => S.tabsByProfile[k] || []);
+    const chuaGhi = (S.tabsByProfile[idx] || [])
+      .filter((ten) => chuaLuu.has(ten) && !tepNoiKhac.includes(ten));
+    if (chuaGhi.length) {
+      return moBao(`Hồ sơ "${tenHoSo}" còn tệp chưa lưu. Hãy lưu hoặc đóng tệp ấy trước, rồi xoá hồ sơ.`,
+                   'Chưa xoá hồ sơ');
+    }
     const profilesMoi = S.profiles.filter((_, i) => i !== idx);
     const tabsMoi = {};
     const activeMoi = {};
+    const nhanMoi = {};
     let newProfileIdx = S.profile;
     if (idx === S.profile) {
       newProfileIdx = Math.max(0, idx - 1);
@@ -3769,6 +4193,8 @@ document.addEventListener('click', async (e) => {
       const oldIdx = i >= idx ? i + 1 : i;
       tabsMoi[i] = S.tabsByProfile[oldIdx] || [''];
       activeMoi[i] = S.activeByProfile[oldIdx] || 0;
+      // Nhãn tệp đánh theo số hồ sơ: không dời thì hồ sơ dưới đeo nhãn của hồ sơ vừa xoá.
+      if ((S.nhanTep || {})[oldIdx]) nhanMoi[i] = S.nhanTep[oldIdx];
     });
     dungPhat();
     dat({
@@ -3776,6 +4202,7 @@ document.addEventListener('click', async (e) => {
       profiles: profilesMoi,
       tabsByProfile: tabsMoi,
       activeByProfile: activeMoi,
+      nhanTep: nhanMoi,
       profile: newProfileIdx
     });
     moBao(`Đã xóa hồ sơ "${tenHoSo}"`, 'Quản lý hồ sơ');
@@ -3981,10 +4408,11 @@ document.addEventListener('click', async (e) => {
     return dat({ ...S, dangNgheThu: ma, mauDangPhat: true });
   }
   if ((n = t('[data-chuy]')))   {
-    if (S.man === 'soat' && ketQuaSoat()) {
-      return dat({ ...S, soatTab: 'chuy', soatLoc: 'tatca', soatLoai: n.dataset.chuy });
-    }
-    return moManSoat('chuy', n.dataset.chuy);
+    const c = chuYDangXem(S, TAI_LIEU);
+    const soDoan = c.loai[+n.dataset.chuy].doan[0];
+    dat(chonDoan(S, soDoan));
+    if (nodeDoan[soDoan - 1]) cuonToiDoanHienTai(nodeDoan[soDoan - 1]);
+    return;
   }
   if ((n = t('[data-truot]')))  {
     const r = n.getBoundingClientRect();
@@ -4039,6 +4467,10 @@ function moODoiTenTep(e) {
 /* Rời ô cũng lưu, đúng như bản mẫu: người lớn tuổi hay gõ xong rồi bấm ra chỗ
    khác chứ không nhấn Enter, mất chữ vừa gõ là mất niềm tin. */
 function chotTenTepNeuDangGo(e) {
+  // Ô bị gỡ vì màn vẽ lại thì chưa phải người dùng rời ô.
+  if (dangDungLaiMan || e.target.isConnected === false) return;
+  const oHoSo = e.target.closest && e.target.closest('.hoso__o');
+  if (oHoSo && suaHoSo >= 0) return doiTenHoSo(+oHoSo.dataset.suahoso, oHoSo.value);
   const o = e.target.closest && e.target.closest('.tep__o');
   if (o && suaTenTep) doiTenTep(+o.dataset.suatep, o.value);
 }
@@ -4048,6 +4480,7 @@ function chotTenTepNeuDangGo(e) {
 /* Chạm vào dải mép = bắt đầu kéo đổi cỡ. Phải bắt ở `mousedown` chứ không
    phải `click`: kéo là một thao tác giữ chuột, đợi tới lúc click là đã muộn. */
 document.addEventListener('mousedown', (e) => {
+  nhoVungChon(e);
   const v = e.target.closest('[data-vien]');
   if (!v || e.button !== 0) return;
   e.preventDefault();
@@ -4067,6 +4500,8 @@ document.addEventListener('dblclick', (e) => {
   // một listener nữa: cả tệp này chỉ có MỘT chỗ bắt cho mỗi loại sự kiện, và
   // hai listener cùng loại thì thứ tự chạy thành thứ ngầm không ai thấy.
   if (moODoiTenTep(e)) return;
+  const hangHoSo = e.target.closest('[data-hoso]');
+  if (hangHoSo) { e.preventDefault(); moODoiTenHoSo(+hangHoSo.dataset.hoso); return; }
   const thanh = e.target.closest('.tieude');
   // Trừ ba nút cửa sổ: nháy đúp trúng nút Đóng mà lại phóng to thì vô lý.
   if (!thanh || e.target.closest('.cuaso')) return;
@@ -4101,6 +4536,12 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'oTenTep') {
     tenDangGo = e.target.value;
     viTriTenDangGo = e.target.selectionStart != null
+      ? e.target.selectionStart : String(e.target.value || '').length;
+    return;
+  }
+  if (e.target.id === 'oTenHoSo') {
+    tenHoSoDangGo = e.target.value;
+    viTriHoSoDangGo = e.target.selectionStart != null
       ? e.target.selectionStart : String(e.target.value || '').length;
     return;
   }
@@ -4436,18 +4877,21 @@ document.addEventListener('focusout', (e) => {
   if (nut) roiDoanDangGo(nut);
 });
 
+function lamSachChuDan(text) {
+  // Chuẩn hoá Unicode dựng sẵn NFC và lọc bỏ toàn bộ khoảng trắng đặc biệt / ký tự vô hình
+  text = text.normalize('NFC')
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '');
+  // Tự động xoá toàn bộ dòng/đoạn trắng thừa khi dán
+  return text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0).join('\n');
+}
+
 document.addEventListener('paste', (e) => {
   const nut = _nutChu(e);
   if (nut) {
     e.preventDefault();
     let text = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
-    // Chuẩn hoá Unicode dựng sẵn NFC và lọc bỏ toàn bộ khoảng trắng đặc biệt / ký tự vô hình
-    text = text.normalize('NFC')
-      .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
-      .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '');
-
-    // Tự động xoá toàn bộ dòng/đoạn trắng thừa khi dán
-    text = text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 0).join('\n');
+    text = lamSachChuDan(text);
 
     if (document.queryCommandSupported && document.queryCommandSupported('insertText')) {
       document.execCommand('insertText', false, text);
@@ -4504,6 +4948,13 @@ document.addEventListener('keydown', (e) => {
       if (document.activeElement.blur) document.activeElement.blur();
       return LENH['Lưu']();
     }
+    if (document.activeElement.classList
+        && document.activeElement.classList.contains('hoso__o')) {
+      const o = document.activeElement;
+      if (e.key === 'Enter')  { e.preventDefault(); return doiTenHoSo(+o.dataset.suahoso, o.value); }
+      if (e.key === 'Escape') { e.preventDefault(); thoiSuaHoSo(); return ve(); }
+      return;
+    }
     /* Ô đổi tên tệp: Enter chốt, Escape bỏ. Phải chặn ở đây chứ không để rơi
        xuống nhánh phím tắt chung - Escape ở dưới đóng menu rồi vẽ lại, ô nhập
        biến mất mà tên vẫn nguyên, trông y như máy treo. */
@@ -4519,6 +4970,14 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
         chonTatCa();
         return;
+      }
+      /* Cắt và chép qua NHIỀU đoạn: trình duyệt chỉ cắt được ở đoạn có con trỏ,
+         còn chép thì lẫn cả số thứ tự đoạn. Trong một đoạn thì để trình duyệt lo. */
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === 'x' || k === 'c') && doanTrongVungChon().length > 1) {
+        e.preventDefault();
+        vungNho = docVungChon();
+        return k === 'x' ? catChu() : saoChepChu();
       }
       /* Xoá khi vùng bôi đen trải nhiều đoạn: trình duyệt chỉ xoá được phần
          nằm trong đoạn có con trỏ, các đoạn còn lại trơ ra. Tự gom mà xoá. */
@@ -4553,6 +5012,14 @@ document.addEventListener('keydown', (e) => {
           }
         }
         if (n && e.key === 'Backspace' && vt === 0) {
+          // Đoạn có thẻ cảm xúc thì lần bấm đầu chỉ gỡ thẻ, lần sau mới nối đoạn.
+          if (theCuaDoan(S, n) && !laDoanDong(n)) {
+            e.preventDefault();
+            goTheDoan(n);
+            const oMoi = document.querySelector(`[data-doan="${n}"] .doan__chu`);
+            if (oMoi) datCaret(oMoi, 0);
+            return;
+          }
           if (gopLenDoanTren(n)) { e.preventDefault(); return; }
         }
         if (n && e.key === 'Delete' && vt === het) {
@@ -4570,6 +5037,14 @@ document.addEventListener('keydown', (e) => {
           if (duoi && datCaret(duoi, 0)) { e.preventDefault(); return; }
         }
       }
+    }
+    /* Hoàn tác giữa lúc gõ: chữ vừa gõ thì trình duyệt lùi; hết rồi mới tới các
+       bước tách, gộp, thay thế mà trình duyệt không biết. Ô nhập thường thì để
+       nguyên cho trình duyệt. */
+    if (dangGoChu && (e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())
+        && !trinhDuyetLoHoanTac()) {
+      const lam = e.key.toLowerCase() === 'y' || e.shiftKey ? lamLai : hoanTac;
+      if (lam(tenTepDangXem(S))) { e.preventDefault(); return; }
     }
     if (e.key === 'Escape') dat({ ...S, find: false });
     if (e.key === 'Enter' && document.activeElement.id === 'oTim') {
@@ -4658,8 +5133,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const h = hoSoDangDung(S);
     const buoc = e.key === ']' ? 5 : -5;
-    const tocDoMoi = Math.max(-50, Math.min(100, (h.tocDo || 0) + buoc));
-    datThongSo('tocDo', tocDoMoi);
+    const tocDoMoi = Math.max(-50, Math.min(100, ((h.chinh || {}).tocDo || 0) + buoc));
+    dat(datChinh(S, 'tocDo', tocDoMoi));
     moBao(`Tốc độ đọc: ${tocDoMoi >= 0 ? '+' : ''}${tocDoMoi}%`, 'Tốc độ giọng đọc');
     return;
   }
@@ -4788,6 +5263,8 @@ datNguoiNhan((goi) => {
     clearInterval(dongHoPhat); dongHoPhat = 0; pythonLai = false;
     dungToChu(); traLaiChuThuong(nodeDoan[posDaVe - 1]);
     daTamDung = false;
+    const tiep = doanNgheLaiKe();
+    if (tiep) { dat(ngheRiengDoan({ ...S, situation: 'binh_thuong' }, tiep)); batDauPhat(); return; }
     dat({ ...S, view: 'san_sang' });
     return;
   }
@@ -4839,21 +5316,24 @@ function chuDangGo(nut) {
   const n = +((nut.closest('[data-doan]') || {}).dataset || {}).doan;
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
-  if (!n || !t || !t.doan[n - 1]) return;
+  if (!n || !t || !t.doan[n - 1] || laDoanDong(n)) return;
+  /* Mỗi lần VÀO một đoạn gõ là một bước hoàn tác; ghi TRƯỚC khi chữ đổi. Ghi
+     theo từng phím thì một câu dài là hết sạch 30 bước nhớ. */
+  if (dangGoDoan.ten !== ten || dangGoDoan.n !== n) {
+    ghiLichSu(ten, t.doan);
+    dangGoDoan = { ten, n, goc: t.doan[n - 1].chu };
+  }
   t.doan[n - 1] = { ...t.doan[n - 1], chu: nut.textContent };
+  // Buộc lần Nghe kế gửi lại bài: sửa mà không đổi độ dài thì dấu vân y nguyên.
+  vanTayDaGui = '';
   danhDauSua();
   if (S.man === 'soat') henSoatLai();
+  henChuY();
   henLuuHoSo();
 
   // Đo đếm ký tự, số từ và thời lượng đọc live 100% không gián đoạn
   const ttSo = document.getElementById('ttSo');
-  if (ttSo) {
-    const tk = thongKeTaiLieu(S, TAI_LIEU);
-    const soDoan = S.view === 'dang_doc' ? S.pos : (S.sel || 1);
-    ttSo.textContent = tk.tongTu > 0
-      ? `Đoạn ${soDoan}/${tk.tongDoan} · ${tk.tongTu.toLocaleString('vi-VN')} từ (~${tk.thoiLuongStr})`
-      : 'Chưa có văn bản';
-  }
+  if (ttSo) ttSo.textContent = chuViTri();
   const ttLuu = document.getElementById('ttLuu');
   if (ttLuu) ttLuu.innerHTML = '<b>Chưa lưu</b> · ';
 }
@@ -4870,6 +5350,7 @@ function roiDoanDangGo(nut) {
 
      Triệu chứng chủ dự án gặp: bấm Enter thấy tách, bấm ra chỗ khác thì đâu
      lại vào đấy, và văn bản đầy những đoạn giống hệt nhau. */
+  dangGoDoan = { ten: '', n: 0, goc: '' };
   if (nut.isConnected === false) return;
   const n = +((nut.closest('[data-doan]') || {}).dataset || {}).doan;
   if (n) luuSuaDoan(n, nut.textContent);
@@ -4925,11 +5406,47 @@ function doanGoDuoc(n, buoc) {
 const STACK_UNDO = {}; // { [tenTep]: { undo: [], redo: [] } }
 const MAX_UNDO_DEPTH = 30;
 
+let dangGoDoan = { ten: '', n: 0, goc: '' };   // đoạn đang gõ dở, và chữ lúc bắt đầu gõ
+
+/* Trong ô đang gõ còn chữ CHƯA chốt thì để trình duyệt lùi từng nhịp gõ, êm hơn
+   hẳn lùi cả bước. Hết phần ấy thì mới tới lịch sử của chương trình. */
+function trinhDuyetLoHoanTac() {
+  const o = document.activeElement;
+  if (!o || !o.isContentEditable || !o.closest) return false;
+  const n = +((o.closest('[data-doan]') || {}).dataset || {}).doan;
+  return dangGoDoan.ten === tenTepDangXem(S) && dangGoDoan.n === n
+    && o.textContent !== dangGoDoan.goc;
+}
+
+/* Thẻ cảm xúc gắn theo SỐ đoạn nên phải đi cùng bước hoàn tác. Không thì xoá một
+   đoạn rồi hoàn tác, đoạn về mà thẻ đã nằm sang đoạn bên cạnh. */
+const anhChup = (ten, doan) => JSON.stringify({ doan, the: (S.chips && S.chips[ten]) || {} });
+
+/** Lấy bước gần nhất trong `ngan` thật sự KHÁC bài đang xem; không có thì null. */
+function layBuocKhac(ngan, doan) {
+  while (ngan.length) {
+    const b = JSON.parse(ngan.pop());
+    if (JSON.stringify(b.doan) !== JSON.stringify(doan)) return b;
+  }
+  return null;
+}
+
+function veBuoc(ten, buoc) {
+  if (S.view === 'dang_doc' || daTamDung) dungPhat();
+  TAI_LIEU[ten] = { ...TAI_LIEU[ten], doan: buoc.doan };
+  dangGoDoan = { ten: '', n: 0, goc: '' };
+  danhDauSua();
+  duLieuSoat = null;
+  dat({ ...dongHetMenu(S), chips: { ...S.chips, [ten]: buoc.the }, soatBoQua: {}, pos: 1,
+        sel: Math.max(1, Math.min(S.sel || 1, buoc.doan.length)) });
+  guiDoanSangPython(true);
+}
+
 function ghiLichSu(ten, doan) {
   if (!ten || !doan) return;
   if (!STACK_UNDO[ten]) STACK_UNDO[ten] = { undo: [], redo: [] };
   const st = STACK_UNDO[ten];
-  const snapshot = JSON.stringify(doan);
+  const snapshot = anhChup(ten, doan);
   if (st.undo.length && st.undo[st.undo.length - 1] === snapshot) return;
   st.undo.push(snapshot);
   if (st.undo.length > MAX_UNDO_DEPTH) st.undo.shift();
@@ -4941,13 +5458,10 @@ function hoanTac(ten) {
   const st = STACK_UNDO[ten];
   const t = TAI_LIEU[ten];
   if (!t) return false;
-  const snapshot = st.undo.pop();
-  st.redo.push(JSON.stringify(t.doan));
-  TAI_LIEU[ten] = { ...t, doan: JSON.parse(snapshot) };
-  danhDauSua();
-  duLieuSoat = null;
-  dat({ ...S, pos: 1, sel: 1 });
-  guiDoanSangPython(true);
+  const buoc = layBuocKhac(st.undo, t.doan);
+  if (!buoc) return false;
+  st.redo.push(anhChup(ten, t.doan));
+  veBuoc(ten, buoc);
   moBao('Đã hoàn tác thao tác vừa rồi.', 'Hoàn tác (Undo)');
   return true;
 }
@@ -4957,13 +5471,10 @@ function lamLai(ten) {
   const st = STACK_UNDO[ten];
   const t = TAI_LIEU[ten];
   if (!t) return false;
-  const snapshot = st.redo.pop();
-  st.undo.push(JSON.stringify(t.doan));
-  TAI_LIEU[ten] = { ...t, doan: JSON.parse(snapshot) };
-  danhDauSua();
-  duLieuSoat = null;
-  dat({ ...S, pos: 1, sel: 1 });
-  guiDoanSangPython(true);
+  const buoc = layBuocKhac(st.redo, t.doan);
+  if (!buoc) return false;
+  st.undo.push(anhChup(ten, t.doan));
+  veBuoc(ten, buoc);
   moBao('Đã làm lại thao tác.', 'Làm lại (Redo)');
   return true;
 }
@@ -4979,6 +5490,7 @@ function gopLenDoanTren(n) {
     if (t.doan[i - 1] && t.doan[i - 1].kieu !== 'blank') { tren = i; break; }
   }
   if (!tren) return false;
+  if (laDoanDong(n) || laDoanDong(tren)) return false;
 
   ghiLichSu(ten, t.doan);
   const noi = String(t.doan[tren - 1].chu || '');
@@ -5002,7 +5514,7 @@ function gopLenDoanTren(n) {
 function tachDoanTaiCho(n, phanTren, phanDuoi) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
-  if (!t || !t.doan[n - 1]) return false;
+  if (!t || !t.doan[n - 1] || laDoanDong(n)) return false;
 
   ghiLichSu(ten, t.doan);
   const goc = t.doan[n - 1];
@@ -5016,6 +5528,172 @@ function tachDoanTaiCho(n, phanTren, phanDuoi) {
   dat({ ...S, chips: dichThe(S.chips, ten, n + 1, 1), soatBoQua: {}, sel: n + 1 });
   datCaret(document.querySelector(`[data-doan="${n + 1}"] .doan__chu`), 0);
   return true;
+}
+
+/* ---- Cắt, Sao chép, Dán, Ngắt đoạn bấm từ menu ------------------------------ */
+
+let vungNho = null;   // { ten, dau: {n, vt}, cuoi: {n, vt}, chu: [chữ từng đoạn lúc chọn] }
+
+/** Vùng đang bôi đen, hoặc chỗ con trỏ đứng (đầu trùng cuối). Ngoài bài thì null. */
+function docVungChon() {
+  const sel = window.getSelection && window.getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  const r = sel.getRangeAt(0);
+  const doan = doanDangXem(S, TAI_LIEU);
+  const ds = sel.isCollapsed ? [] : doanTrongVungChon();
+  const oCha = (nut) => (nut && nut.nodeType === 3 ? nut.parentElement : nut);
+  const viTri = (n, nut, lech, macDinh) => {
+    const o = oCha(nut);
+    const chu = o && o.closest && o.closest('.doan__chu');
+    const cha = chu && chu.closest('[data-doan]');
+    if (!cha || +cha.dataset.doan !== n) return macDinh;
+    const dem = r.cloneRange();
+    dem.selectNodeContents(chu);
+    dem.setEnd(nut, lech);
+    return Math.min(dem.toString().length, String(doan[n - 1].chu || '').length);
+  };
+  if (!ds.length) {
+    const o = oCha(r.endContainer);
+    const cha = o && o.closest && o.closest('.doan__chu') && o.closest('[data-doan]');
+    if (!cha) return null;
+    ds.push(+cha.dataset.doan);
+  }
+  const n1 = ds[0], n2 = ds[ds.length - 1];
+  if (!doan[n1 - 1] || !doan[n2 - 1]) return null;
+  const cuoi = { n: n2, vt: viTri(n2, r.endContainer, r.endOffset, doan[n2 - 1].chu.length) };
+  const dau = sel.isCollapsed ? { ...cuoi }
+    : { n: n1, vt: viTri(n1, r.startContainer, r.startOffset, 0) };
+  return { ten: tenTepDangXem(S), dau, cuoi, chu: doan.slice(n1 - 1, n2).map((d) => d.chu) };
+}
+
+/* Nhấn chuột vào thanh menu là trình duyệt bỏ vùng chọn. Sự kiện nhấn chạy TRƯỚC
+   lúc ấy nên còn đọc được; đang mở menu sẵn thì giữ cái đã nhớ. */
+function nhoVungChon(e) {
+  if (e.target.closest('.roi')) return;
+  if (!e.target.closest('[data-menu]')) { vungNho = null; return; }
+  if (S.menu < 0) vungNho = docVungChon();
+}
+
+/** Vùng để lệnh menu làm việc; văn bản đã khác lúc chọn thì thôi, kẻo cắt nhầm. */
+function vungDeLam() {
+  const v = vungNho || docVungChon();
+  if (!v || v.ten !== tenTepDangXem(S)) return null;
+  const doan = doanDangXem(S, TAI_LIEU);
+  return v.chu.every((c, i) => doan[v.dau.n - 1 + i] && doan[v.dau.n - 1 + i].chu === c) ? v : null;
+}
+
+function chuTrongVung(v) {
+  const cuoi = v.chu.length - 1;
+  return v.chu.map((c, i) =>
+    c.slice(i ? 0 : v.dau.vt, i === cuoi ? v.cuoi.vt : undefined)).join('\n');
+}
+
+const vungRong = (v) => v.dau.n === v.cuoi.n && v.dau.vt === v.cuoi.vt;
+
+/** Chép vào bộ nhớ tạm. Trả về có chép được thật không — cắt mà chép hụt là mất chữ. */
+function chepVaoBoNhoTam(chu) {
+  const o = document.createElement('textarea');
+  o.value = chu;
+  o.style.position = 'fixed';
+  o.style.opacity = '0';
+  document.body.appendChild(o);
+  o.select();
+  let duoc = false;
+  try { duoc = document.execCommand('copy'); } catch (e) { duoc = false; }
+  o.remove();
+  return duoc;
+}
+
+/** Lý do không sửa được vùng này ngay lúc này; rỗng = sửa được. */
+function lyDoKhongSua(v) {
+  if (S.view === 'dang_doc') return 'Đang đọc nên chưa sửa được. Hãy bấm Dừng trước.';
+  for (let n = v.dau.n; n <= v.cuoi.n; n++) {
+    if (laDoanDong(n)) return 'Chỗ này lấy từ bảng tính hoặc danh sách tên nên không sửa trực tiếp được.';
+  }
+  return '';
+}
+
+/* Bỏ chữ trong vùng, nối phần còn lại của đoạn đầu với đoạn cuối — y như Word. */
+function boChuTrongVung(v) {
+  const t = TAI_LIEU[v.ten];
+  ghiLichSu(v.ten, t.doan);
+  const moi = t.doan.slice();
+  const con = v.chu[0].slice(0, v.dau.vt) + v.chu[v.chu.length - 1].slice(v.cuoi.vt);
+  const soBo = v.cuoi.n - v.dau.n;
+  moi.splice(v.dau.n - 1, soBo + 1, { ...moi[v.dau.n - 1], chu: con });
+  let chips = S.chips;
+  for (let n = v.cuoi.n; n > v.dau.n; n--) chips = dichThe(chips, v.ten, n, -1);
+  TAI_LIEU[v.ten] = { ...t, doan: moi };
+  danhDauSua();
+  duLieuSoat = null;
+  dungPhat();
+  dat({ ...dongHetMenu(S), chips, soatBoQua: {}, pos: 1, sel: v.dau.n });
+  guiDoanSangPython(true);
+}
+
+const datCaretDoan = (n, vt) => datCaret(document.querySelector(`[data-doan="${n}"] .doan__chu`), vt);
+
+function catChu() {
+  dat(dongHetMenu(S));
+  const v = vungDeLam();
+  if (!v || vungRong(v)) return moBao('Hãy bôi đen chữ muốn cắt trước.', 'Cắt');
+  const viSao = lyDoKhongSua(v);
+  if (viSao) return moBao(viSao, 'Chưa cắt được');
+  if (!chepVaoBoNhoTam(chuTrongVung(v))) return moBao('Máy chưa cho chép, nên chữ vẫn giữ nguyên.', 'Chưa cắt được');
+  boChuTrongVung(v);
+  datCaretDoan(v.dau.n, v.dau.vt);
+}
+
+function saoChepChu() {
+  dat(dongHetMenu(S));
+  const v = vungDeLam();
+  if (!v || vungRong(v)) return moBao('Hãy bôi đen chữ muốn sao chép trước.', 'Sao chép');
+  const duoc = chepVaoBoNhoTam(chuTrongVung(v));
+  moBao(duoc ? 'Đã sao chép chữ đang chọn.' : 'Máy chưa cho chép. Hãy thử phím Ctrl+C.', 'Sao chép');
+}
+
+async function danTaiCho() {
+  dat(dongHetMenu(S));
+  const v = vungDeLam();
+  if (!doanDangXem(S, TAI_LIEU).length) return danVanBan();
+  if (!v) return moBao('Hãy bấm chuột vào chỗ muốn dán trong bài trước.', 'Dán');
+  const viSao = lyDoKhongSua(v);
+  if (viSao) return moBao(viSao, 'Chưa dán được');
+  const tho = coPython() ? await api('moi_doc_bang_tam') : '';
+  // Cùng cách làm sạch với Ctrl+V trong chữ: bỏ ký tự vô hình và dòng trống.
+  const chu = lamSachChuDan(String(tho || ''));
+  if (!chu) return moBao('Chưa có chữ nào được sao chép để dán.', 'Dán');
+  vungNho = v;
+  if (!vungDeLam()) return;                 // bài đã đổi trong lúc chờ
+  const truoc = v.chu[0].slice(0, v.dau.vt);
+  const sau = v.chu[v.chu.length - 1].slice(v.cuoi.vt);
+  const dong = chu.split('\n');
+  ghiLichSu(v.ten, TAI_LIEU[v.ten].doan);
+  if (!vungRong(v)) boChuTrongVung(v);
+  const t = TAI_LIEU[v.ten];
+  const goc = t.doan[v.dau.n - 1];
+  const cuoi = dong.length - 1;
+  const them = dong.map((c, i) => ({
+    ...(i ? { kieu: 'body' } : goc),
+    chu: (i ? '' : truoc) + c + (i === cuoi ? sau : ''),
+  }));
+  TAI_LIEU[v.ten] = { ...t, doan: t.doan.slice(0, v.dau.n - 1).concat(them, t.doan.slice(v.dau.n)) };
+  danhDauSua();
+  duLieuSoat = null;
+  dungPhat();
+  dat({ ...S, chips: cuoi ? dichThe(S.chips, v.ten, v.dau.n + 1, cuoi) : S.chips,
+        soatBoQua: {}, pos: 1, sel: v.dau.n + cuoi });
+  datCaretDoan(v.dau.n + cuoi, (cuoi ? 0 : truoc.length) + dong[cuoi].length);
+  guiDoanSangPython(true);
+}
+
+function ngatDoanTaiCho() {
+  dat(dongHetMenu(S));
+  const v = vungDeLam();
+  if (!v || !vungRong(v)) return moBao('Hãy bấm chuột vào chỗ muốn ngắt trong bài trước.', 'Ngắt đoạn');
+  const viSao = lyDoKhongSua(v);
+  if (viSao) return moBao(viSao, 'Chưa ngắt được');
+  tachDoanTaiCho(v.dau.n, v.chu[0].slice(0, v.dau.vt), v.chu[0].slice(v.dau.vt));
 }
 
 /* Những đoạn mà vùng bôi đen đang chạm tới.
@@ -5037,6 +5715,12 @@ function xoaCacDoan(ds) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   if (!t || !ds.length) return;
+  if (ds.some((n) => laDoanDong(n))) {
+    ds = ds.filter((n) => !laDoanDong(n));
+    moBao('Những đoạn có vạch xanh lấy từ bảng tính hoặc danh sách tên nên được giữ nguyên.',
+          'Không xoá được ở đây');
+    if (!ds.length) return;
+  }
   ghiLichSu(ten, t.doan);
   const bo = new Set(ds);
   const moi = t.doan.filter((_, i) => !bo.has(i + 1));
@@ -5062,7 +5746,7 @@ function luuSuaDoan(n, chuMoi) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   const cu = t && t.doan;
-  if (!cu || !cu[n - 1]) return;
+  if (!cu || !cu[n - 1] || laDoanDong(n)) return;
 
   const chuMoiStr = String(chuMoi != null ? chuMoi : '');
 
@@ -5138,6 +5822,10 @@ function xoaDongTrang() {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   if (!t || !t.doan) return;
+  if (loaiTepDangXem() === 'congduc') {
+    moBao('Danh sách tên lấy từ tệp gốc. Muốn bỏ dòng nào thì sửa tệp ấy rồi mở lại.', 'Dọn dẹp văn bản');
+    return;
+  }
   const cu = t.doan;
   const moi = cu.filter((d) => d && d.kieu !== 'blank' && String(d.chu || '').trim() !== '');
   if (!moi.length) moi.push({ kieu: 'body', chu: '' });

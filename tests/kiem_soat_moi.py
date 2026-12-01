@@ -70,6 +70,13 @@ DOAN = [
 api.moi_dat_doan(DOAN)
 d = api.moi_soat()
 
+truoc = (list(api._doan), list(api._playlist))
+kq = api.moi_chu_y([{"chu": "Bài khác hẳn."}, {"chu": "Tổ XKLĐ họp."}])
+ok([(v["tu"], v["doan"]) for v in kq["vanDe"]] == [("XKLĐ", 2)] and kq["nang"] == 1,
+   "thẻ Cần chú ý soát đúng văn bản được đưa vào", kq)
+ok((list(api._doan), list(api._playlist)) == truoc,
+   "và không đụng bài máy đọc đang giữ")
+
 print("\n--- C. Tab 1: cho can chu y ---")
 cy = d["chuY"]
 ok(not cy["trong"], "co van ban de soat")

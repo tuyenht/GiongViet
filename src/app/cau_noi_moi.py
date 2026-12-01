@@ -25,6 +25,7 @@ import functools
 import threading
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -75,6 +76,26 @@ TRE_CAO_NHAT_MS = 800
 # Thêm thẻ thứ tư vào đây mà mô hình không biết là nó bị đọc thành CHỮ giữa bài.
 # Danh sách này phải khớp THE_CAM_XUC bên ui-moi/giao-dien.js.
 THE_CAM_XUC = ("[cười]", "[thở dài]", "[hắng giọng]")
+
+# Tệp THẢ vào cửa sổ: chỉ nhận đúng những loại moi_doc_tep đọc ra chữ được.
+# .rtf và .xls không nằm ở đây vì moi_doc_tep sẽ đọc chúng thành mã lệnh loằng
+# ngoằng rồi máy đọc to đống ấy lên.
+DUOI_THA_DUOC = (".txt", ".md", ".csv", ".tsv", ".docx", ".xlsx", ".xlsm", ".xltx")
+
+
+def _kho_tep_tha():
+    """Kho (tên, đường dẫn) của những tệp WebView2 vừa gửi sang.
+
+    Trình duyệt không cho JavaScript biết đường dẫn thật của tệp được thả. Cửa
+    duy nhất là gửi chính đối tượng tệp qua postMessageWithAdditionalObjects;
+    pywebview hứng lấy và cất vào đây, NHƯNG chỉ khi num_listeners > 0.
+    Bản pywebview nào không có kho này thì trả None và kéo thả tự tắt.
+    """
+    try:
+        from webview.dom import _dnd_state
+        return _dnd_state if isinstance(_dnd_state.get("paths"), list) else None
+    except Exception:
+        return None
 
 # Lấy trung vị của mấy lần gần nhất chứ không lấy trung bình: một lần kẹt CPU
 # kéo trung bình lệch hẳn, còn trung vị thì không nhúc nhích.
@@ -845,6 +866,46 @@ class ApiMoi(Api):
 
     # ------------------------------------------------------------ nạp văn bản
 
+    def moi_bat_keo_tha(self):
+        """Bật đường hứng tệp thả. Gọi nhiều lần cũng được."""
+        kho = _kho_tep_tha()
+        if kho is None:
+            return {"ok": False}
+        kho["num_listeners"] = max(1, int(kho.get("num_listeners") or 0))
+        return {"ok": True}
+
+    def moi_mo_tep_tha(self, ten):
+        """Mở tệp vừa được thả vào cửa sổ.
+
+        Giao diện chỉ biết TÊN tệp. Đường dẫn lấy từ kho WebView2 vừa gửi sang,
+        không nhận đường dẫn từ giao diện: nhờ vậy chỉ mở được đúng tệp người
+        dùng vừa tự tay thả.
+        """
+        ten = str(ten or "")
+        kho = _kho_tep_tha()
+        duong = ""
+        for muc in list(kho["paths"]) if kho else []:
+            # Không dừng ở cái đầu: mục SAU mới là của lượt thả vừa rồi, mục
+            # trước là đồ sót của một lượt thả dở. Gỡ hết để khỏi phình.
+            if muc[0] == ten or urllib.parse.unquote(muc[0]) == ten:
+                duong = muc[1]
+                kho["paths"].remove(muc)
+        if not duong:
+            return {"loi": "Chưa lấy được tệp vừa thả. Hãy bấm Mở tệp rồi chọn "
+                           "tệp đó."}
+        p = Path(duong)
+        if p.is_dir():
+            return {"loi": "Bạn vừa thả một thư mục. Hãy thả từng tệp văn bản."}
+        if p.suffix.lower() not in DUOI_THA_DUOC:
+            return {"loi": f"Chưa đọc được loại tệp “{p.suffix or 'không có đuôi'}”. "
+                           "Phần mềm mở được tệp .txt, .md, .docx, .xlsx và .csv."}
+        try:
+            return self.moi_doc_tep(str(p))
+        except Exception as e:
+            nhat_ky.ghi_loi(f"mở tệp thả {p.suffix}", e)
+            return {"loi": "Tệp này bị hỏng hoặc đang có mật khẩu nên chưa mở "
+                           "được."}
+
     def moi_dan_van_ban(self):
         """Ctrl+V — lấy văn bản từ clipboard, trả về mảng đoạn."""
         text = he_thong.doc_clipboard()
@@ -853,6 +914,10 @@ class ApiMoi(Api):
                            "bấm Ctrl+C, rồi quay lại bấm Dán văn bản."}
         return {"ten": "Văn bản đã dán", "duongDan": "",
                 "doan": van_ban_thanh_doan(text)}
+
+    def moi_doc_bang_tam(self):
+        """Chữ đang nằm trong bộ nhớ tạm, cho mục Dán ở menu Chỉnh sửa."""
+        return he_thong.doc_clipboard() or ""
 
     def moi_mo_tep(self):
         """Mở hộp thoại chọn tệp, đọc .txt / .md / .csv / .docx / .xlsx."""
@@ -1719,6 +1784,14 @@ class ApiMoi(Api):
             playlist, ban_do = self._dung_playlist(range(1, len(self._doan) + 1))
         return soat_moi.du_lieu(self._doan, playlist, ban_do,
                                 self._tudien, self._cfg)
+
+    def moi_chu_y(self, doan):
+        """Chỗ cần chú ý của văn bản ĐƯỢC ĐƯA VÀO, cho thẻ ở cột phải.
+
+        Không đọc cũng không đổi bài máy đọc đang giữ, nên gọi lúc nào cũng
+        được, kể cả giữa lúc đang phát.
+        """
+        return soat_moi.chu_y(doan, self._tudien)
 
     def moi_dat_quy_tac(self, khoa, bat):
         """Bật/tắt một quy tắc chuẩn hoá.

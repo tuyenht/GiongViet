@@ -935,7 +935,7 @@ for (const [ma, ten] of chay('TEN_TINH_HUONG')) {
   // Phải khớp chính xác: 'class="dai' còn trúng cả 'class="daitab"'.
   const coDai = co('class="dai"') || co('class="dai ');
   ok(coDai === !!d, `${ten} → ${d ? 'có dải' : 'không dải'}`);
-  if (d) ok(co(d.noi.slice(0, 40)), `   nội dung nguyên văn`);
+  if (d) ok(co(chay(`dienDoanDaSua(DAI_CANH_BAO['${ma}'].noi)`).slice(0, 40)), `   nội dung nguyên văn`);
 }
 
 console.log('\n--- J. Tình huống khoá đúng nút ---');
@@ -1032,7 +1032,7 @@ ok(co('1 chỗ cần chú ý'), 'Cần chú ý đổi theo tài liệu');
 console.log('\n--- M. Trạng thái rỗng ---');
 chay('dat(themTab(S))');
 ok(co('Dán văn bản vào đây để bắt đầu'), 'tiêu đề trạng thái rỗng');
-ok(co('Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .rtf vào cửa sổ này.'), 'copy nguyên văn');
+ok(co('Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .xlsx vào cửa sổ này.'), 'câu mời chỉ nêu loại tệp đọc được thật');
 ok(!co('Nghe toàn bộ'), 'chưa có văn bản → cặp Nghe/Xuất ẨN HẲN');
 ok(co('data-lenh="Soát văn bản" disabled') || co('Soát văn bản</span></button>'),
    'công cụ phụ thuộc văn bản chuyển màu mờ');
@@ -1643,6 +1643,476 @@ console.log('\n--- Cài đặt và Từ điển: bấm thật, xem màn hình n�
   ok(chay('!S.tuDienNhap'), 'nhập xong quay về bảng');
 }
 tatPython();
+// ---------------------------------------------------------------- kéo thả tệp
+console.log('\n[T] Kéo thả tệp vào cửa sổ');
+{
+  const daGui = [];
+  const tha = (type, files = [], types = ['Files']) => {
+    const e = { relatedTarget: null, daChan: false, dataTransfer: { types, files },
+                preventDefault() { this.daChan = true; } };
+    const xong = batSuKien[type](e);
+    return { e, xong };
+  };
+  ctx.window.chrome = { webview: {
+    postMessageWithAdditionalObjects: (m, ds) => daGui.push([m, ds.length]) } };
+  chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k]); chuaLuu.clear()');
+  chay("dat({ ...S, man: 'chinh', hopTin: null, exportOpen: false, profile: 0, nhanTep: {},"
+       + " tabsByProfile: { ...S.tabsByProfile, 0: ['cu.txt'] },"
+       + ' activeByProfile: { ...S.activeByProfile, 0: 0 } })');
+  chay("TAI_LIEU['cu.txt'] = { doan: [{ kieu: 'p', chu: 'BAI CU' }], chuY: { tomTat: '', loai: [] } }");
+  batPython({
+    moi_bat_keo_tha: () => ({ ok: true }),
+    moi_mo_tep_tha: (ten) => (ten.endsWith('.rtf') ? { loi: 'Chưa đọc được loại tệp này.' }
+      : { ten, duongDan: 'D:/' + ten, doan: [{ kieu: 'p', chu: 'TRONG ' + ten }] }),
+  });
+
+  const keoChu = tha('dragover', [], ['text/plain']);
+  ok(!keoChu.e.daChan, 'kéo một đoạn chữ trong bài thì để nguyên cho trình duyệt');
+  const keo = tha('dragover');
+  ok(keo.e.daChan && keo.e.dataTransfer.dropEffect === 'copy',
+     'kéo tệp: chặn trình duyệt và báo thả được');
+  ok(JSON.stringify(pyDaGoi).includes('moi_bat_keo_tha'),
+     'kéo tệp: bật đường hứng bên Python');
+  ok(ctx.document.documentElement.dataset.keoTha === '1', 'kéo tệp: hiện viền báo');
+
+  const r = tha('drop', [{ name: 'a.txt' }, { name: 'b.docx' }]);
+  await r.xong;
+  ok(r.e.daChan, 'thả tệp: KHÔNG để WebView2 mở tệp thành trang web');
+  ok(daGui.length === 1 && daGui[0][0] === 'FilesDropped' && daGui[0][1] === 2,
+     'thả tệp: gửi chính đối tượng tệp sang pywebview', JSON.stringify(daGui));
+  ok(!ctx.document.documentElement.dataset.keoTha, 'thả xong: tắt viền báo');
+  ok(JSON.stringify(chay('tabDangMo(S)')) === JSON.stringify(['cu.txt', 'a.txt', 'b.docx']),
+     'mỗi tệp một hàng mới, bài đang soạn còn nguyên', JSON.stringify(chay('tabDangMo(S)')));
+  ok(/TRONG b.docx/.test(chay("JSON.stringify(doanDangXem(S, TAI_LIEU))")), 'màn hình hiện đúng tệp vừa thả');
+
+  const soHang = chay('tabDangMo(S).length');
+  await tha('drop', [{ name: 'c.rtf' }]).xong;
+  ok(chay('tabDangMo(S).length') === soHang, 'tệp không đọc được thì KHÔNG mở thêm hàng');
+  ok(coNoi('Chưa đọc được loại tệp này'), 'và nói rõ vì sao');
+
+  chay("dat({ ...S, man: 'giong', toast: false })");
+  const sai = tha('drop', [{ name: 'd.txt' }]);
+  await sai.xong;
+  ok(sai.e.daChan && chay('tabDangMo(S).length') === soHang && /màn hình chính/.test(chay('S.toast.ten')),
+     'ở màn khác: vẫn chặn trình duyệt, không mở tệp, có chỉ đường');
+  chay("dat({ ...S, man: 'chinh', toast: false })");
+  delete ctx.window.chrome;
+  await tha('drop', [{ name: 'e.txt' }]).xong;
+  ok(/Mở tệp/.test(chay('S.toast.ten')), 'máy không có đường gửi tệp thì chỉ sang nút Mở tệp');
+
+  chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k])');
+  chay("dat({ ...S, toast: false, tabsByProfile: { ...S.tabsByProfile, 0: [''] },"
+       + ' activeByProfile: { ...S.activeByProfile, 0: 0 } })');
+  ok(co('kéo thả tệp') && !co('.rtf'), 'màn trống không hứa loại tệp không đọc được');
+  tatPython();
+}
+
+// ---------------------------------------------- đoạn do bảng tính sinh ra
+console.log('\n[U] Đoạn do bảng tính hay danh sách tên sinh ra thì không sửa được');
+{
+  chay("globalThis.__truocU = S");
+  const datBai = (loai) => {
+    chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k])');
+    chay("TAI_LIEU['ghep.txt'] = { doan: [{ kieu: 'body', chu: 'MO DAU' },"
+         + " { kieu: 'body', chu: 'CAU MOT', dong: true }, { kieu: 'body', chu: 'CAU HAI', dong: true },"
+         + " { kieu: 'body', chu: 'KET' }], chuY: { tomTat: '', loai: [] } }");
+    chay("dat({ ...S, man: 'chinh', view: 'san_sang', situation: 'binh_thuong', find: false, sel: 1, toast: false,"
+         + " profile: 0, tabsByProfile: { ...S.tabsByProfile, 0: ['ghep.txt'] },"
+         + " activeByProfile: { ...S.activeByProfile, 0: 0 },"
+         + ` loaiTep: { 'ghep.txt': '${loai}' } })`);
+  };
+  const bai = () => chay("TAI_LIEU['ghep.txt'].doan.map((d) => d.chu).join('|')");
+  const NGUYEN = 'MO DAU|CAU MOT|CAU HAI|KET';
+  datBai('vanban');
+  const goDuoc = (n) => /contenteditable="true"/.test(
+    chay(`veDoan(TAI_LIEU['ghep.txt'].doan[${n - 1}], ${n})`));
+  ok(goDuoc(1) && !goDuoc(2) && !goDuoc(3) && goDuoc(4), 'chỉ đoạn thường mới gõ vào được');
+  ok(co('Vạch xanh: từ bảng tính') && !co('không sửa trực tiếp'), 'hàng đầu chú thích vạch xanh');
+  chay('dat(chonDoan(S, 2))');
+  ok(co('Đoạn này do bảng tính sinh ra, không sửa trực tiếp ở đây.') && co('Sửa mẫu câu ›'),
+     'chọn đoạn ấy thì nói vì sao và chỉ chỗ sửa');
+  ok(chay("typeof LENH['Văn bản ghép (Live Data)…']") === 'function'
+     && co('data-lenh="Văn bản ghép (Live Data)…">Sửa mẫu câu'), 'nút Sửa mẫu câu nối vào lệnh có thật');
+  chay("luuSuaDoan(2, 'SUA LEN'); tachDoanTaiCho(2, 'CAU', 'MOT'); gopLenDoanTren(2); gopLenDoanTren(4)");
+  chay("chuDangGo({ textContent: 'GO DE', closest: () => ({ dataset: { doan: '3' } }) })");
+  ok(bai() === NGUYEN, 'gõ, tách, gộp đều không chạm được vào đoạn ấy', bai());
+  chay("chayTim('CAU'); thayThe('CAU', 'CHU', true)");
+  chay("thayThe('CAU', 'CHU', false)");
+  ok(bai() === NGUYEN, 'Thay tất cả và Thay một chỗ đều chừa ra', bai());
+  chay("xoaCacDoan([2, 3])");
+  ok(bai() === NGUYEN && /giữ nguyên/.test(chay('JSON.stringify(S.toast)')), 'xoá thì giữ nguyên và nói rõ', bai());
+  chay("xoaCacDoan([1, 2, 3, 4])");
+  ok(bai() === 'CAU MOT|CAU HAI', 'xoá cả bài thì chỉ mất đoạn thường', bai());
+
+  datBai('congduc');
+  ok(![1, 2, 3, 4].some(goDuoc), 'danh sách tên: không đoạn nào gõ vào được');
+  ok(co('Vạch xanh: từ danh sách tên') && co('sửa tệp danh sách rồi mở lại') && !co('Sửa mẫu câu ›'),
+     'danh sách tên: chỉ sang tệp gốc, không bày nút sửa mẫu');
+  chay("TAI_LIEU['ghep.txt'].doan.push({ kieu: 'blank', chu: '' }); xoaDongTrang()");
+  ok(chay("TAI_LIEU['ghep.txt'].doan.length") === 5, 'danh sách tên: dọn dòng trắng không đụng vào');
+  chay("dat(globalThis.__truocU)");
+}
+
+// ------------------------------------------------- mọi phím tắt ghi trong menu
+console.log('\n[V] Phím nào menu ghi ra thì bấm phải ăn');
+{
+  chay('globalThis.__truocV = S');
+  const muc = chay('JSON.stringify(MENUS.flatMap((m) => m[1]).filter((x) => x[1] && !x[2]))');
+  const phim = JSON.parse(muc).filter(([, p]) =>
+    // Windows lo Alt+F4; trình duyệt lo Ctrl+C/X và Enter trong chữ; Ctrl+Z/Y có mục riêng.
+    !['Alt+F4', 'Ctrl+C', 'Ctrl+X', 'Ctrl+Z', 'Ctrl+Y', 'Enter'].includes(p));
+  ok(phim.length >= 15, `đọc được các phím trong menu (${phim.length})`);
+  const suKien = (p) => {
+    const x = p.replace('…3', '').split('+').filter(Boolean);
+    const chinh = p.endsWith('++') ? '+' : x.pop();
+    return { key: chinh.length === 1 ? chinh.toLowerCase() : chinh,
+             ctrlKey: x.includes('Ctrl'), shiftKey: x.includes('Shift'), altKey: x.includes('Alt') };
+  };
+  batPython();
+  for (const [ten, p] of phim) {
+    chay("dat({ ...globalThis.__truocV, man: 'chinh', hopTin: null, exportOpen: false, menu: -1 })");
+    let chan = false;
+    ctx.document.activeElement = { tagName: 'DIV' };
+    await batSuKien.keydown({ ...suKien(p), preventDefault: () => { chan = true; } });
+    ok(chan, `${p} — ${ten}`);
+  }
+  tatPython();
+  chay('dungPhat()');
+  chay('dat(globalThis.__truocV)');
+}
+
+// ------------------------------------------------- menu Chỉnh sửa và Ngắt đoạn
+console.log('\n[X] Hoàn tác, Cắt, Sao chép, Dán, Ngắt đoạn bấm từ menu');
+{
+  chay('globalThis.__truocX = S');
+  chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k])');
+  let bangTam = '', choChep = true;
+  ctx.document.createElement = ((cu) => (the) => Object.assign(cu(the), { select() {}, style: {} }))(
+    ctx.document.createElement);
+  const taoCu = ctx.document.createElement;
+  let oTam = null;
+  ctx.document.createElement = (the) => { const o = taoCu(the); if (the === 'textarea') oTam = o; return o; };
+  ctx.document.execCommand = (l) => { if (l === 'copy' && choChep) bangTam = oTam.value; return choChep; };
+  let dan = '';
+  batPython({ moi_doc_bang_tam: () => dan, moi_dat_doan: () => ({ ok: true }) });
+
+  const datBai = (...chu) => {
+    chay(`TAI_LIEU['x.txt'] = { doan: ${JSON.stringify(chu.map((c) => ({ kieu: 'body', chu: c })))},`
+         + " chuY: { tomTat: '', loai: [] } }; delete STACK_UNDO['x.txt']");
+    chay("dat({ ...S, man: 'chinh', view: 'san_sang', situation: 'binh_thuong', menu: -1, sel: 1, toast: false,"
+         + " hopTin: null, exportOpen: false, chips: {}, loaiTep: {}, profile: 0,"
+         + " tabsByProfile: { ...S.tabsByProfile, 0: ['x.txt'] },"
+         + " activeByProfile: { ...S.activeByProfile, 0: 0 } })");
+  };
+  const bai = () => chay("TAI_LIEU['x.txt'].doan.map((d) => d.chu).join('|')");
+  // Giả vùng bôi đen từ (đoạn n1, ký tự v1) tới (n2, v2), rồi nhấn chuột vào thanh menu.
+  const chon = (n1, v1, n2 = n1, v2 = v1) => {
+    const o = (n) => {
+      const cha = { dataset: { doan: String(n) } };
+      const chu = { nodeType: 1, closest: (s) => (s === '.doan__chu' ? chu : cha) };
+      return chu;
+    };
+    const a = o(n1), b = o(n2);
+    let dai = 0;
+    ctx.document.querySelectorAll = ((cu) => (s) => (s === '#cuon [data-doan]'
+      ? Array.from({ length: 9 }, (_, i) => ({ dataset: { doan: String(i + 1) } })) : cu(s)))(
+      ctx.__qsa || (ctx.__qsa = ctx.document.querySelectorAll));
+    ctx.window.getSelection = () => ({
+      isCollapsed: n1 === n2 && v1 === v2, rangeCount: 1, removeAllRanges() {}, addRange() {},
+      getRangeAt: () => ({
+        startContainer: a, startOffset: v1, endContainer: b, endOffset: v2,
+        intersectsNode: (el) => +el.dataset.doan >= n1 && +el.dataset.doan <= n2,
+        cloneRange: () => ({ selectNodeContents() {}, setEnd(_, l) { dai = l; },
+                             toString: () => 'x'.repeat(dai) }),
+      }),
+    });
+    chay('dat({ ...S, menu: -1 })');
+    nhanMenuTam();
+  };
+  let nhanMenuTam = () => nhanMenu();
+  const nhanMenu = () => {
+    const nut = { dataset: { menu: '1' }, closest: (s) => (s === '[data-menu]' ? nut : null) };
+    batSuKien.mousedown({ target: nut, button: 0, preventDefault() {} });
+    // Nhấn xong là trình duyệt bỏ vùng chọn.
+    ctx.window.getSelection = () => ({ isCollapsed: true, rangeCount: 0, removeAllRanges() {}, addRange() {} });
+    chay('dat({ ...S, menu: 1 })');
+    // Rồi nhấn tiếp vào một mục trong bảng vừa mở.
+    const muc = { closest: (s) => (s === '.roi' ? muc : null) };
+    batSuKien.mousedown({ target: muc, button: 0, preventDefault() {} });
+  };
+  const lenh = async (ten) => { await chay(`LENH['${ten}']()`); };
+  const noi = () => chay('JSON.stringify(S.toast)');
+
+  datBai('mot hai ba', 'bon nam', 'sau bay');
+  chon(1, 4, 1, 7); await lenh('Sao chép');
+  ok(bangTam === 'hai' && bai() === 'mot hai ba|bon nam|sau bay', 'Sao chép: lấy đúng chữ, bài giữ nguyên', bangTam);
+  chon(1, 4, 1, 8); await lenh('Cắt');
+  ok(bangTam === 'hai ' && bai() === 'mot ba|bon nam|sau bay', 'Cắt trong một đoạn', bai());
+  ok(chay('S.menu') === -1, 'bấm xong thì menu đóng');
+  await lenh('Hoàn tác');
+  ok(bai() === 'mot hai ba|bon nam|sau bay', 'Hoàn tác lấy lại chữ vừa cắt');
+  await lenh('Làm lại');
+  ok(bai() === 'mot ba|bon nam|sau bay', 'Làm lại cắt lần nữa');
+
+  datBai('mot hai', 'giua', 'ba bon');
+  chay("dat({ ...S, chips: { 'x.txt': { 2: '[cười]', 3: '[thở dài]' } } })");
+  chon(1, 4, 3, 3); await lenh('Cắt');
+  ok(bangTam === 'hai\ngiua\nba ' && bai() === 'mot bon'
+     && chay("JSON.stringify(S.chips['x.txt'])") === '{}', 'Cắt qua ba đoạn: nối phần còn lại', bai());
+  await lenh('Hoàn tác');
+  ok(bai() === 'mot hai|giua|ba bon' && chay("JSON.stringify(S.chips['x.txt'])") === '{"2":"[cười]","3":"[thở dài]"}',
+     'Hoàn tác trả lại cả đoạn lẫn thẻ cảm xúc', chay("JSON.stringify(S.chips['x.txt'])"));
+
+  // Phím Ctrl+X trên vùng trải hai đoạn cũng đi đường ấy; trong một đoạn thì không giành.
+  {
+    let giu = null;
+    const giaPhim = (n2, v2) => {
+      ctx.document.activeElement = { tagName: 'SPAN', isContentEditable: true,
+        classList: { contains: (c) => c === 'doan__chu' }, closest: () => null, textContent: '' };
+      let chan = false;
+      const nhanCu = nhanMenuTam; nhanMenuTam = () => { giu = ctx.window.getSelection; };
+      chon(1, 4, n2, v2);
+      nhanMenuTam = nhanCu;
+      ctx.window.getSelection = giu;
+      batSuKien.keydown({ key: 'x', ctrlKey: true, preventDefault: () => { chan = true; } });
+      ctx.document.activeElement = { tagName: 'DIV' };
+      return chan;
+    };
+    ok(!giaPhim(1, 7) && bai() === 'mot hai|giua|ba bon', 'Ctrl+X trong một đoạn để trình duyệt lo');
+    ok(giaPhim(2, 2) && bai() === 'mot ua|ba bon' && bangTam === 'hai\ngi', 'Ctrl+X qua hai đoạn cắt đủ', bai());
+    await lenh('Hoàn tác');
+  }
+
+  choChep = false;
+  chon(1, 0, 1, 3); await lenh('Cắt');
+  ok(bai() === 'mot hai|giua|ba bon' && /giữ nguyên/.test(noi()), 'chép không được thì KHÔNG cắt mất chữ');
+  choChep = true;
+
+  chon(1, 3); dan = '  A\u200b \n\n B '; await lenh('Dán');
+  ok(bai() === 'motA|B hai|giua|ba bon', 'Dán tại con trỏ, nhiều dòng thành nhiều đoạn, bỏ dòng trống', bai());
+  await lenh('Hoàn tác');
+  ok(bai() === 'mot hai|giua|ba bon', 'Dán nhầm thì một lần Hoàn tác là về', bai());
+  chon(1, 4, 3, 3); dan = 'X'; await lenh('Dán');
+  ok(bai() === 'mot Xbon', 'Dán đè lên vùng đang chọn', bai());
+  await lenh('Hoàn tác');
+  chon(1, 4); dan = ''; await lenh('Dán');
+  ok(bai() === 'mot hai|giua|ba bon' && /Chưa có chữ/.test(noi()), 'không có gì để dán thì nói rõ');
+
+  chon(1, 4); await lenh('Ngắt đoạn');
+  ok(bai() === 'mot |hai|giua|ba bon', 'Ngắt đoạn đúng chỗ con trỏ', bai());
+
+  datBai('mot', 'hai');
+  await chay("batSuKien0 = 0");
+  nhanMenu();
+  for (const [ten, mong] of [['Cắt', /bôi đen/], ['Sao chép', /bôi đen/], ['Dán', /bấm chuột/], ['Ngắt đoạn', /bấm chuột/],
+                             ['Hoàn tác', /Chưa có thao tác/], ['Làm lại', /Chưa có thao tác/]]) {
+    chay('dat({ ...S, menu: -1 })'); nhanMenu();
+    await lenh(ten);
+    ok(mong.test(noi()) && bai() === 'mot|hai', `${ten}: chưa chọn gì thì nói phải làm gì`, noi());
+  }
+  chon(1, 0, 1, 3);
+  chay("TAI_LIEU['x.txt'].doan[0].chu = 'doi'");
+  await lenh('Cắt');
+  ok(bai() === 'doi|hai', 'bài đã đổi từ lúc chọn thì không cắt nhầm', bai());
+
+  datBai('mot', 'hai');
+  chay("TAI_LIEU['x.txt'].doan[1].dong = true");
+  chon(1, 1, 2, 2); await lenh('Cắt');
+  ok(bai() === 'mot|hai' && /không sửa trực tiếp/.test(noi()), 'vùng có đoạn từ bảng tính thì không cắt');
+  chay("dat({ ...S, view: 'dang_doc', menu: -1 })"); chon(1, 0, 1, 2); await lenh('Cắt');
+  ok(bai() === 'mot|hai' && /bấm Dừng/.test(noi()), 'đang đọc thì không sửa, nói phải bấm Dừng');
+
+  // Gõ chữ cũng hoàn tác được, mỗi lần vào đoạn là một bước.
+  datBai('mot', 'hai');
+  const go = (n, chu) => chay(`chuDangGo({ textContent: '${chu}', closest: () => ({ dataset: { doan: '${n}' } }) })`);
+  go(1, 'mot m'); go(1, 'mot mo'); go(2, 'hai h');
+  await lenh('Hoàn tác');
+  ok(bai() === 'mot mo|hai', 'hoàn tác chữ gõ ở đoạn sau', bai());
+  await lenh('Hoàn tác');
+  ok(bai() === 'mot|hai', 'rồi tới đoạn trước, cả lượt gõ một bước', bai());
+
+  go(1, 'tam'); go(1, 'mot');         // gõ rồi tự xoá về như cũ
+  ok(!chay("hoanTac('x.txt')"), 'bước không đổi gì thì không tính là một lần hoàn tác');
+  chay("dangGoDoan = { ten: '', n: 0, goc: '' }");
+
+  go(1, 'mot moi');
+  ok(!goPhim(1, 'z', { ctrlKey: true, chu: 'mot moi' }) && bai() === 'mot moi|hai',
+     'Ctrl+Z khi chữ vừa gõ chưa chốt: để trình duyệt lùi từng nhịp');
+  chay("tachDoanTaiCho(2, 'h', 'ai')");
+  ok(goPhim(2, 'z', { ctrlKey: true, chu: 'h' }) && bai() === 'mot moi|hai',
+     'Ctrl+Z trong chữ lùi được bước tách đoạn', bai());
+  ok(goPhim(2, 'y', { ctrlKey: true, chu: 'hai' }) && bai() === 'mot moi|h|ai', 'Ctrl+Y làm lại', bai());
+
+  ctx.document.querySelectorAll = ctx.__qsa;
+  tatPython();
+  chay('dungPhat(); dat(globalThis.__truocX)');
+}
+
+/* Phím [ và ] đổi Tốc độ của hồ sơ, đúng con số thanh trượt đang dùng. */
+{
+  chay("dat(datChinh(S, 'tocDo', 10))");
+  ctx.document.activeElement = { tagName: 'DIV' };
+  batSuKien.keydown({ key: ']', preventDefault() {} });
+  ok(chay('hoSoDangDung(S).chinh.tocDo') === 15, 'phím ] tăng tốc độ 5%');
+  batSuKien.keydown({ key: '[', preventDefault() {} });
+  batSuKien.keydown({ key: '[', preventDefault() {} });
+  ok(chay('hoSoDangDung(S).chinh.tocDo') === 5, 'phím [ giảm tốc độ 5%');
+  chay("dat({ ...datChinh(S, 'tocDo', 0), toast: false })");
+}
+
+console.log('\n[Y] Hồ sơ đổi tên được, bài trống nói trống, nạp giọng báo thật');
+{
+  chay('globalThis.__truocY = S');
+  chay("dat({ ...S, man: 'chinh', situation: 'binh_thuong', rail: false, toast: false, menu: -1 })");
+  const soHoSo = chay('S.profiles.length');
+  const ten = (i) => chay(`S.profiles[${i}].ten`);
+  const phimO = (key, value, i) => {
+    ctx.document.activeElement = { tagName: 'INPUT', value, dataset: { suahoso: String(i) },
+      classList: { contains: (c) => c === 'hoso__o' }, closest: () => null };
+    batSuKien.keydown({ key, preventDefault() {} });
+    ctx.document.activeElement = { tagName: 'DIV' };
+  };
+  const dupVao = (i) => batSuKien.dblclick({ preventDefault() {},
+    target: { closest: (s) => (s === '[data-hoso]' ? { dataset: { hoso: String(i) } } : null) } });
+
+  dupVao(1);
+  ok(/id="oTenHoSo"[^>]*data-suahoso="1"|data-suahoso="1"/.test(HTML), 'nháy đúp hàng hồ sơ mở ô nhập');
+  batSuKien.input({ target: { id: 'oTenHoSo', value: 'dang go', selectionStart: 4, closest: () => null } });
+  chay('ve()');
+  ok(co('value="dang go"'), 'màn vẽ lại giữa chừng không mất chữ đang gõ');
+  phimO('Enter', 'Tên đã đổi', 1);
+  ok(ten(1) === 'Tên đã đổi' && !co('id="oTenHoSo"'), 'Enter lưu tên hồ sơ', ten(1));
+  dupVao(1); phimO('Escape', 'khac', 1);
+  ok(ten(1) === 'Tên đã đổi' && !co('id="oTenHoSo"'), 'Escape bỏ');
+  dupVao(1); phimO('Enter', '   ', 1);
+  ok(ten(1) === 'Tên đã đổi', 'xoá trắng thì giữ tên cũ');
+  const roiO = (them) => batSuKien.focusout({ target: { value: 'Rời ô', dataset: { suahoso: '1' },
+    closest(s) { return s === '.hoso__o' ? this : null; }, ...them } });
+  dupVao(1); roiO({ isConnected: false });
+  ok(ten(1) === 'Tên đã đổi' && co('id="oTenHoSo"'), 'ô bị gỡ vì vẽ lại thì chưa tính là rời ô');
+  roiO({ isConnected: true });
+  ok(ten(1) === 'Rời ô', 'rời ô cũng lưu');
+
+  chay("dat({ ...S, rail: true }); LENH['Tạo hồ sơ mới']()");
+  ok(ten(soHoSo) === `Hồ sơ mới ${soHoSo + 1}` && co('id="oTenHoSo"') && !chay('S.rail'),
+     'Tạo hồ sơ mới: đặt tên theo số và vào ngay ô đổi tên', ten(soHoSo));
+  phimO('Enter', 'Của tôi', soHoSo);
+  chay("LENH['Tạo hồ sơ mới']()"); phimO('Enter', 'Thứ hai', soHoSo + 1);
+  ok(co('title="Xoá hồ sơ này"'), 'hồ sơ tự tạo có nút xoá');
+  chay(`S = { ...S, nhanTep: { [${soHoSo + 1}]: ['nhan cua thu hai'] },
+       tabsByProfile: { ...S.tabsByProfile, [${soHoSo}]: ['do dang.txt'] } }; chuaLuu.add('do dang.txt')`);
+  bam('[data-xoahoso]', { xoahoso: String(soHoSo) });
+  ok(chay('S.profiles.length') === soHoSo + 2, 'hồ sơ còn tệp chưa lưu thì không xoá');
+  ok(JSON.stringify(chay('S.toast')).includes('chưa lưu'), 'và nói rõ vì sao');
+  chay("chuaLuu.delete('do dang.txt')");
+  bam('[data-xoahoso]', { xoahoso: String(soHoSo) });
+  ok(chay('S.profiles.length') === soHoSo + 1 && ten(soHoSo) === 'Thứ hai', 'lưu rồi thì xoá được');
+  ok(chay(`(S.nhanTep[${soHoSo}] || [])[0]`) === 'nhan cua thu hai',
+     'hồ sơ dưới dời lên mang theo nhãn tệp của chính nó');
+
+  // Hàng hồ sơ đang thu nói tệp đang mở và số tệp.
+  chay(`S = { ...S, profile: ${soHoSo}, tabsByProfile: { ...S.tabsByProfile, 0: ['a.txt', 'bai hai.txt'] },
+       activeByProfile: { ...S.activeByProfile, 0: 1 }, nhanTep: {} }; ve()`);
+  const hang0 = HTML.slice(HTML.indexOf('data-hoso="0"'), HTML.indexOf('data-hoso="1"'));
+  ok(/hoso__tep.*bai hai\.txt/s.test(hang0) && hang0.includes('2 tệp'), 'hàng đang thu ghi tệp đang mở và số tệp');
+  ok(/title="[^"]* — [^"]* · 2 tệp · nháy đúp để đổi tên"/.test(hang0), 'chú thích hàng hồ sơ đủ ý');
+
+  // Giọng tự nhân bản có dấu ở hai chỗ.
+  chay(`globalThis.__giongY = GIONG.slice();
+       GIONG.push({ id: 'g-rieng', ma: 'g-rieng', ten: 'Giọng nhà', rieng: true, ngonNgu: 'vi' });
+       S = { ...S, profiles: S.profiles.map((p, i) => (i === S.profile ? { ...p, giong: 'g-rieng' } : p)) }; ve()`);
+  ok(/hoso__ten">Thứ hai<\/span>\s*<span class="hoso__giong"><span class="giong-rieng" title="Giọng bạn tự nhân bản"/.test(HTML),
+     'hàng hồ sơ có dấu giọng tự nhân bản');
+  ok(/id="oGiong"\s+title="Giọng nhà">\s*<span class="giong-rieng" title="Giọng bạn tự nhân bản"/.test(HTML),
+     'ô chọn giọng có dấu giọng tự nhân bản');
+  chay('GIONG.length = 0; GIONG.push(...__giongY)');
+
+  // Bài trống.
+  chay("S = { ...S, tabsByProfile: { ...S.tabsByProfile, [S.profile]: ['trong.txt'] }, activeByProfile:"
+     + " { ...S.activeByProfile, [S.profile]: 0 } }; delete TAI_LIEU['trong.txt']; gioLuuCuoi = '14:02'; ve()");
+  ok(/id="ttSo">Chưa có văn bản</.test(HTML), 'bài trống: thanh trạng thái nói chưa có văn bản');
+  ok(!co('Đã lưu 14:02'), 'bài trống thì không nói đã lưu');
+  ok(/doc__dau"><span class="doc__thongke">Chưa có văn bản/.test(HTML), 'bài trống vẫn có hàng đầu');
+  chay("TAI_LIEU['trong.txt'] = { doan: [{ kieu: 'body', chu: 'mot hai' }, { kieu: 'body', chu: 'ba', dong: true }],"
+     + " chuY: { tomTat: '', loai: [] } }; S = { ...S, loaiTep: { 'trong.txt': 'ghep' } }; ve()");
+  ok(/id="ttSo">Đoạn 1\/2 · 3 từ/.test(HTML) && co('Đã lưu 14:02'), 'có chữ thì nói đoạn và giờ lưu');
+  ok(co('Bản ghép · 1 dòng'), 'nhãn bản ghép đếm đúng đoạn từ bảng tính');
+  chay("S = { ...S, loaiTep: {} }; ve()");
+  ok(!co('Bản ghép'), 'tệp thường không mang nhãn bản ghép');
+
+  // Đang dựng tiếng: vòng xoay đứng trước số, số vẫn còn.
+  chay("S = { ...S, situation: 'dang_tao', view: 'dang_doc', pos: 1 }; ve()");
+  ok(/doan__so"><span class="xoay xoay--nho"><\/span>1<\/span>/.test(HTML), 'vòng xoay trước số đoạn, số vẫn hiện');
+  chay("S = { ...S, situation: 'binh_thuong', view: 'san_sang' }; ve()");
+
+  // Backspace đầu đoạn có thẻ: gỡ thẻ trước, chưa nối đoạn.
+  chay("S = { ...S, chips: { 'trong.txt': { 1: '[cười]', 2: '[cười]' } } };"
+     + "TAI_LIEU['trong.txt'].doan = [{ kieu: 'body', chu: 'mot' }, { kieu: 'body', chu: 'hai' }]; ve()");
+  const caret = chay('viTriCaret');
+  chay('viTriCaret = () => 0');
+  const selCu = ctx.window.getSelection;
+  ctx.window.getSelection = () => ({ isCollapsed: true, rangeCount: 0, toString: () => '',
+    removeAllRanges() {}, addRange() {} });
+  const lui = () => {
+    ctx.document.activeElement = { tagName: 'SPAN', isContentEditable: true, textContent: 'hai',
+      classList: { contains: (c) => c === 'doan__chu' }, closest: (s) =>
+        (s === '[data-doan]' ? { dataset: { doan: '2' } } : null) };
+    batSuKien.keydown({ key: 'Backspace', preventDefault() {} });
+    ctx.document.activeElement = { tagName: 'DIV' };
+  };
+  lui();
+  ok(chay("TAI_LIEU['trong.txt'].doan.length") === 2 && !chay("S.chips['trong.txt'][2]")
+     && chay("S.chips['trong.txt'][1]") === '[cười]', 'Backspace lần một chỉ gỡ thẻ của đoạn');
+  lui();
+  ok(chay("TAI_LIEU['trong.txt'].doan.length") === 1, 'Backspace lần hai mới nối đoạn');
+  ctx.window.getSelection = selCu;
+  ctx.__caret = caret; chay('viTriCaret = __caret');
+
+  // Bấm nút khác khi menu đang mở.
+  chay('S = { ...S, menu: 1, tags: false }; ve()');
+  bam('button', {}, [['.menu, .roi, .hop, .bao, select, input, textarea, button', {}]]);
+  ok(chay('S.menu') === -1, 'bấm một nút khác thì menu cất đi');
+  chay('S = { ...S, menu: 1 }; ve()');
+  bam('button', {}, [['.menu', {}], ['.menu, .roi, .hop, .bao, select, input, textarea, button', {}]]);
+  ok(chay('S.menu') === 1, 'bấm trong thanh menu thì không bị cất oan');
+  chay('S = { ...S, menu: -1, tags: true }; ve()');
+  bam('button', {}, [['.congcu__roi', {}], ['.menu, .roi, .hop, .bao, select, input, textarea, button', {}]]);
+  ok(chay('S.tags') === true, 'bấm trong bảng thẻ cảm xúc thì bảng còn đó');
+  bam('button', {}, [['.menu, .roi, .hop, .bao, select, input, textarea, button', {}]]);
+  ok(chay('S.tags') === false, 'bấm nút ngoài thì bảng thẻ cất đi');
+
+  // Nạp bộ giọng thật.
+  batPython({ moi_dat_doan: () => ({ ok: true }) });
+  const mh = chay('moHinh');
+  chay("moHinh = { trangThai: 'dang_tai', tieuDe: 'Đang mở bộ giọng đọc…', ghiChu: 'Có sẵn trong máy.', phanTram: 0 }; ve()");
+  ok(co('chưa nghe được. Có sẵn trong máy.') && co('tiendo__thanh--cho') && !/tiendo__hang">.*?\d+%/.test(HTML),
+     'đang mở bộ giọng: có dải, có thanh chạy, không bịa phần trăm');
+  chay('moHinh = { ...moHinh, phanTram: 37 }; ve()');
+  ok(co('<span>37%</span>') && co('width:37%'), 'Python gửi phần trăm thì in đúng số ấy');
+  chay("moHinh = { trangThai: 'loi', tieuDe: 'Chưa có bộ giọng đọc AI' }; dat({ ...S, loiThat: null })");
+  ok(co('data-loithat="thuLaiMoHinh"'), 'bộ giọng hỏng, đã bỏ qua dải lỗi vẫn còn nút thử lại');
+  chay("moHinh = { trangThai: 'san_sang', tieuDe: '' }; ve()");
+  ok(!co('thuLaiMoHinh') && !co('tiendo__thanh'), 'bộ giọng sẵn sàng thì dải và thanh biến mất');
+  ctx.__mh = mh; chay('moHinh = __mh');
+  tatPython();
+
+  // Chú thích và nút trên màn.
+  chay("dat({ ...S, tune: true, find: true, view: 'dang_doc', pos: 1, toast: false })");
+  ['Từ -50% đến +100%', 'Từ -12 đến +12 nửa cung', 'Từ 0% đến 100%', 'Tạm dừng (Space)', 'Dừng (Ctrl+.)',
+    'Tạo hồ sơ đọc mới', 'Ghép phần tĩnh với danh sách từ Google Sheet'].forEach((c) =>
+    ok(co(`title="${c}"`), `chú thích “${c}”`));
+  ok(/id="dongTim" title="Đóng"/.test(HTML), 'nút đóng dải Tìm có chú thích');
+  chay("dat({ ...S, view: 'san_sang', find: false }); moBao('xong', 'Báo', 0)");
+  ok(chay('veBaoXuatXong(S.toast)').includes('id="bDongX"'), 'thông báo góc có nút X');
+  bam('#bDongX');
+  ok(!chay('S.toast'), 'bấm X thì thông báo đóng');
+
+  const cssApp = readFileSync(join(UI, 'app.css'), 'utf8');
+  ok(cssApp.includes('--close: #c42b1c') && !/var\(--dong\)/.test(cssApp + CSS_CHINH), 'màu nút đóng cửa sổ là --close');
+  ok((cssApp.match(/--scrim: rgba\(0, 0, 0, \.(32|45)\)/g) || []).length === 2, 'màn nền hộp thoại khai riêng cho sáng và tối');
+  ok(chay("DAI_CANH_BAO.het_luot.muc") === 'err', 'hết lượt là cảnh báo đỏ');
+  chay('dat(globalThis.__truocY)');
+}
 
 console.log(`\n${loi === 0 ? 'XANH — khớp hết' : `ĐỎ — ${loi} chỗ lệch`}`);
 process.exit(loi ? 1 : 0);
