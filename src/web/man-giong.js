@@ -420,12 +420,12 @@ function veTheGiong(g, S) {
    nói gì là người dùng tưởng máy treo và bấm lại lần nữa. */
 function veTheNhanBan(S) {
   if (S.dangNhanBan) {
-    return `<div class="the-giong the-giong--moi dang">
+    return `<button class="the-giong the-giong--moi dang" data-nhanbangiong="1">
       <span class="cham cham--acc"></span>
       <div class="the-giong__ten">Đang nhân bản giọng…</div>
-      <div class="the-giong__phu">${esc(S.tienDoGiong || 'Đang chuẩn bị…')}</div>
-      <div class="the-giong__phu">Việc này mất vài phút. Cứ để máy chạy.</div>
-    </div>`;
+      <div class="the-giong__phu">Bước ${buocNhanBan(S.tienDoGiong)}/3 · ${BUOC_NHAN_BAN[buocNhanBan(S.tienDoGiong)]}</div>
+      <div class="the-giong__phu">Việc này mất vài phút. Bấm để xem tiến độ.</div>
+    </button>`;
   }
   return `<button class="the-giong the-giong--moi" data-nhanbangiong="1">
     ${ic('cong', 26)}

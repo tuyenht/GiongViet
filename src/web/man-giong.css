@@ -122,8 +122,7 @@
   gap: 6px; min-height: 168px; color: var(--txt2); font: inherit;
 }
 .the-giong--moi:hover { border-color: var(--acc); color: var(--acc); }
-.the-giong--moi.dang { cursor: default; border-color: var(--acc); }
-.the-giong--moi.dang:hover { color: var(--txt2); }
+.the-giong--moi.dang { border-color: var(--acc); }
 
 /* Menu «⋯» của thẻ giọng */
 .the-giong__btn-them {
@@ -145,6 +144,17 @@
 /* Hộp nhân bản và hộp đổi tên giọng */
 .nb-o { width: 100%; min-height: 44px; font-size: 16px; padding: 8px 12px; margin-top: 6px; }
 .nb-nut { min-height: 44px; }
+.nb-dongy { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; font-size: 16px; line-height: 1.5; cursor: pointer; }
+.nb-dongy input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+.nb-hong {
+  padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--err-bd); border-radius: 8px;
+  background: var(--err-bg); color: var(--txt); font-size: 16px; line-height: 1.5;
+}
+.nb-hong b { color: var(--err); }
+.nb-hong details { margin-top: 4px; font-size: 14px; color: var(--txt2); overflow-wrap: anywhere; }
+.nb-hong summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.nb-dieukien { margin-bottom: 12px; font-size: 14px; color: var(--txt2); line-height: 1.5; }
+.nb-dieukien ul { margin: 4px 0 0; padding-left: 20px; }
 .nb-loi { margin-top: 8px; font-size: 15px; color: var(--err); }
 .nb-goiy { margin-top: 8px; font-size: 14px; color: var(--txt2); line-height: 1.5; }
 

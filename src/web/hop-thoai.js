@@ -392,6 +392,18 @@ const THE_LOAI_GIONG_MAU = [
 ];
 
 /** Hộp thoại Wizard Nhân bản giọng nói 3 bước. */
+/* Engine báo tiến độ bằng câu chữ, có thuật ngữ. Đổi ra ba bước mà người
+   không rành máy hiểu được. NFC vì "hoá" và "hóa" có hai cách gõ. */
+const BUOC_NHAN_BAN = ['', 'làm sạch đoạn ghi âm', 'học chất giọng', 'đọc thử và so lại với bản ghi'];
+function buocNhanBan(tienDo) {
+  const s = String(tienDo || '').normalize('NFC').toLowerCase();
+  if (s.includes('kiểm định')) return 3;
+  return s.includes('trích xuất') ? 2 : 1;
+}
+
+const _loiO = (d, o) => (d.loiO && d.loiO[o]
+  ? `<div class="nb-loi" id="nbLoi_${o}" role="alert">${_e(d.loiO[o])}</div>` : '');
+
 function veHopNhanBanGiong(d) {
   const e = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -407,8 +419,8 @@ function veHopNhanBanGiong(d) {
   return `<div class="man" id="manNhanBan"><div class="hop" style="width:680px;max-width:95vw">
     <div class="hop__dau" style="display:flex;align-items:flex-start;justify-content:space-between">
       <div style="flex:1;min-width:0;padding-right:12px">
-        <div class="hop__ten">Nhân bản giọng nói AI (Voice Cloning)</div>
-        <div class="hop__phu">Quy trình 3 bước chuẩn hóa để tạo giọng đọc tự nhiên, chuẩn phong cách</div>
+        <div class="hop__ten">${buoc === 4 ? 'Đang tạo giọng' : buoc === 5 ? 'Giọng mới đã sẵn sàng' : 'Nhân bản giọng mới'}</div>
+        <div class="hop__phu">Tạo một giọng đọc từ bản ghi âm giọng nói, chạy trên máy này</div>
       </div>
       <button class="nut nut--icon" id="nbDong" title="Đóng" style="font-size:20px;line-height:1;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--txt3);border-radius:6px;flex:none;cursor:pointer">×</button>
     </div>
@@ -511,14 +523,30 @@ function veHopNhanBanGiong(d) {
       ` : ''}
 
       ${buoc === 3 ? `
+        ${d.loiMsg ? `<div class="nb-hong" role="alert">
+          <b>Chưa tạo được giọng này.</b>
+          <div>Máy dừng ở bước ${d.buocLoi || 1}/3: ${BUOC_NHAN_BAN[d.buocLoi || 1]}. Bản ghi của bạn vẫn còn nguyên.</div>
+          <div>Hãy chọn một đoạn khác hoặc một bản ghi rõ tiếng hơn, rồi bấm «Tạo lại».</div>
+          <details><summary>Xem lỗi máy báo</summary>${e(d.loiMsg)}</details>
+        </div>` : ''}
+        <div class="nb-dieukien">
+          <b>Bản ghi tốt cần:</b>
+          <ul>
+            <li>Tệp .wav, .mp3, .m4a hoặc .flac</li>
+            <li>Dài ít nhất 5 giây, tốt nhất 15 – 25 giây</li>
+            <li>Chỉ một người nói, không nhạc nền, không tiếng vang</li>
+            <li>Bạn là chủ giọng nói, hoặc được người đó đồng ý</li>
+          </ul>
+        </div>
         <div style="margin-bottom:12px">
           <div class="the__nhan" style="margin-bottom:6px">Tệp âm thanh thu âm (.wav, .mp3, .m4a, .flac)</div>
           <div style="display:flex;align-items:center;gap:10px">
             <button class="nut nut--vien" id="nbChonTep">📂 Chọn tệp âm thanh…</button>
             <span style="font-size:13px;color:${fileDaChon ? 'var(--txt)' : 'var(--txt3)'};font-weight:${fileDaChon ? '600' : 'normal'};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="nbTenFile">
-              ${fileDaChon ? e(fileDaChon.split('\\').pop().split('/').pop()) : 'Chưa chọn tệp'}
+              ${d.dangDocTep ? 'Đang đọc tệp…' : fileDaChon ? e(fileDaChon.split('\\').pop().split('/').pop()) : 'Chưa chọn tệp'}
             </span>
           </div>
+          ${_loiO(d, 'tep')}
         </div>
 
         ${d.phanTich ? `
@@ -530,7 +558,7 @@ function veHopNhanBanGiong(d) {
               </div>
               <div style="display:flex;align-items:center;gap:6px">
                 <span class="vanbanghep__badge" style="font-size:11px;padding:2px 8px;border-radius:10px;background:${d.phanTich.diem >= 80 ? 'rgba(16,124,65,.15)' : 'rgba(216,59,1,.15)'};color:${d.phanTich.diem >= 80 ? '#107c41' : '#d83b01'};font-weight:700">
-                  ${d.phanTich.diem >= 85 ? '🟢 ' + d.phanTich.diem + '/100 · Xuất sắc' : (d.phanTich.diem >= 70 ? '🟢 ' + d.phanTich.diem + '/100 · Rất tốt' : '🟡 ' + d.phanTich.diem + '/100 · Đạt chuẩn')}
+                  ${d.phanTich.diem >= 85 ? '🟢 ' + d.phanTich.diem + '/100 · Xuất sắc' : (d.phanTich.diem >= 70 ? '🟢 ' + d.phanTich.diem + '/100 · Rất tốt' : d.phanTich.diem >= 50 ? '🟡 ' + d.phanTich.diem + '/100 · Đạt chuẩn' : '🔴 ' + d.phanTich.diem + '/100 · Nên thu lại')}
                 </span>
                 <span style="font-size:11.5px;color:var(--txt3)">SNR: ${d.phanTich.snrDb} dB · Giọng: ${d.phanTich.speechRatio}%</span>
               </div>
@@ -575,6 +603,8 @@ function veHopNhanBanGiong(d) {
                 ✨ Tự động chọn Cửa Sổ Vàng (${d.phanTich.goldenWindow ? d.phanTich.goldenWindow.duration : 8}s)
               </button>
             </div>
+            ${d.phanTich.diem < 50 ? '<div class="nb-loi">Bản ghi này khó nghe (ồn, vỡ tiếng hoặc quá ngắn). Vẫn tạo được, nhưng giọng sẽ kém giống. Nên thu lại ở chỗ yên tĩnh.</div>' : ''}
+            ${_loiO(d, 'doan')}
           </div>
         ` : ''}
 
@@ -591,7 +621,9 @@ function veHopNhanBanGiong(d) {
 
         <div style="margin-bottom:14px">
           <div class="the__nhan" style="margin-bottom:6px">Đặt tên cho giọng nhân bản</div>
-          <input class="onhap" id="nbTenGiong" style="width:100%;font-size:14px;padding:8px 12px" placeholder="Ví dụ: Giọng Review Phim - Hoàng Nam" value="${e(tenGiong)}" autofocus spellcheck="false">
+          <input class="onhap" id="nbTenGiong" style="width:100%;font-size:14px;padding:8px 12px" placeholder="Ví dụ: Giọng Review Phim - Hoàng Nam" value="${e(tenGiong)}" autofocus spellcheck="false" aria-label="Tên giọng" maxlength="60">
+          ${_loiO(d, 'ten')}
+          <div class="nb-goiy">Tên này hiện trong danh sách giọng, đổi lại lúc nào cũng được. Ghi thêm (Nam) hoặc (Nữ) thì bộ lọc giới tính nhận ra.</div>
         </div>
 
         <div class="nb-dangu-card" id="nbHopDaNgonNgu" style="margin-bottom:14px;padding:12px 14px;background:var(--sub-h);border:1px solid ${d.daNgonNgu ? 'var(--acc)' : 'var(--stroke2)'};border-radius:8px;cursor:pointer;user-select:none;transition:border-color .15s">
@@ -608,15 +640,21 @@ function veHopNhanBanGiong(d) {
             </div>
           </label>
         </div>
+
+        <label class="nb-dongy">
+          <input type="checkbox" id="nbDongY" ${d.dongY ? 'checked' : ''}>
+          <span>Tôi xác nhận mình là chủ giọng nói trong bản ghi, hoặc đã được người đó đồng ý cho nhân bản. Giọng nhân bản chỉ nằm trên máy này, không gửi lên máy chủ.</span>
+        </label>
+        ${_loiO(d, 'dongY')}
       ` : ''}
 
       ${buoc === 4 ? `
         <div style="padding:28px 16px;text-align:center">
           <div style="display:inline-block;width:44px;height:44px;border:3px solid var(--stroke2);border-top-color:var(--acc);border-radius:50%;animation:vbgXoay 1s linear infinite;margin-bottom:16px"></div>
-          <div style="font-size:16px;font-weight:600;color:var(--txt);margin-bottom:8px">Đang nhân bản giọng "${e(tenGiong)}"…</div>
-          <div style="font-size:13px;color:var(--txt2);margin-bottom:16px" id="nbTienDoText">${e(d.tienDo || 'Hệ thống đang trích xuất đặc trưng âm sắc và huấn luyện vector giọng…')}</div>
+          <div style="font-size:16px;font-weight:600;color:var(--txt);margin-bottom:8px">Đang học giọng “${e(tenGiong)}” từ bản ghi…</div>
+          <div style="font-size:13px;color:var(--txt2);margin-bottom:16px" id="nbTienDoText">Bước ${buocNhanBan(d.tienDo)}/3 · ${BUOC_NHAN_BAN[buocNhanBan(d.tienDo)]}</div>
           <div style="background:var(--sub-h);border:1px solid var(--stroke2);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--txt3);line-height:1.5;max-width:440px;margin:0 auto;text-align:left">
-            💡 <b>Quy trình:</b> Đoạn mẫu được gọt tỉa và chuẩn hoá, rồi máy đọc thử một câu bằng giọng vừa tạo để đo lại độ giống so với tệp mẫu gốc.
+            Máy sẽ xử lý vài phút, trong lúc đó bạn vẫn soạn văn bản được. Đóng cửa sổ này cũng không sao: máy chạy tiếp và báo khi xong.
           </div>
         </div>
       ` : ''}
@@ -629,12 +667,14 @@ function veHopNhanBanGiong(d) {
           <div style="display:inline-block;padding:3px 12px;background:rgba(16,124,65,.12);color:#107c41;border-radius:12px;font-size:12.5px;font-weight:700;margin-bottom:14px">
             Độ tương đồng âm sắc: ${d.doKhop}%
           </div>` : ''}
-          <div style="font-size:13px;color:var(--txt3);margin-bottom:20px">
+          ${d.endTrim > d.startTrim ? `<div class="nb-goiy">Học từ ${(d.endTrim - d.startTrim).toFixed(1).replace('.', ',')} giây ghi âm</div>` : ''}
+          <div class="nb-goiy">Chưa giống lắm? Nhân bản lại từ một bản ghi rõ tiếng và yên tĩnh hơn, rồi xoá giọng này ở nút «⋯» trên thẻ.</div>
+          <div style="font-size:13px;color:var(--txt3);margin:8px 0 20px">
             Giọng đọc đã sẵn sàng và được lưu vào mục <b>"Giọng của tôi"</b> trong Thư viện giọng.
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
             <button class="nut nut--vien" id="nbNgheThuMoi" data-nghegiong="${e(d.idMoi || '')}">▶ Nghe thử mẫu</button>
-            <button class="nut nut--acc" id="nbDatGiongMoi" data-giong="${e(d.idMoi || '')}">✨ Đặt làm giọng đọc hiện tại</button>
+            <button class="nut nut--acc" id="nbDatGiongMoi" data-giong="${e(d.idMoi || '')}">Dùng giọng này ngay</button>
           </div>
         </div>
       ` : ''}
@@ -644,12 +684,12 @@ function veHopNhanBanGiong(d) {
       <div>
         ${buoc === 2 || buoc === 3 ? `<button class="nut nut--vien" id="nbQuayLai">‹ Quay lại</button>` : ''}
         ${buoc === 1 ? `<button class="nut nut--vien" id="nbHuy">Huỷ</button>` : ''}
-        ${buoc === 4 ? `<button class="nut nut--vien" id="nbChayNen">Chạy nền (Đóng cửa sổ)</button>` : ''}
+        ${buoc === 4 ? `<button class="nut nut--vien" id="nbChayNen">Đóng, để máy chạy tiếp</button>` : ''}
       </div>
       <div style="display:flex;gap:8px">
         ${buoc === 1 ? `<button class="nut nut--acc" id="nbSangBuoc2">Tiếp tục (Xem mẫu) ›</button>` : ''}
         ${buoc === 2 ? `<button class="nut nut--acc" id="nbSangBuoc3">Đã thu âm xong (Tải tệp) ›</button>` : ''}
-        ${buoc === 3 ? `<button class="nut nut--acc" id="nbBatDau">✨ Bắt đầu nhân bản giọng</button>` : ''}
+        ${buoc === 3 ? `<button class="nut nut--acc" id="nbBatDau"${d.dongY ? '' : ' title="Cần tích xác nhận bạn có quyền dùng giọng này"'}>${d.loiMsg ? 'Tạo lại' : 'Bắt đầu tạo giọng'}</button>` : ''}
         ${buoc === 5 ? `<button class="nut nut--acc" id="nbDongXong">Xong · Đóng</button>` : ''}
       </div>
     </div>

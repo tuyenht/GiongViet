@@ -314,5 +314,66 @@ console.log('--- Chọn giọng cho hồ sơ ---');
   ok(/Một<br>Hai &lt;b&gt;/.test(chay(`veBaoXuatXong({ tieuDe: 'T', ten: 'Một\\nHai <b>' })`)), 'thông báo nhiều dòng xuống dòng, chữ vẫn được thoát');
 }
 
+console.log('--- Nhân bản giọng ---');
+{
+  let traPt;
+  const NB = { nhan_ban_giong: null, chon_file_mau: 'C:\\ghi.wav', moi_phan_tich_file_am_thanh: () => traPt };
+  const mo = async () => { await dungCanh(NB); chay(`nhanBanGiong(); dat({...S, nhanBanWizard: {...S.nhanBanWizard, buoc: 3, tenGiong: 'Giọng thử'}})`); };
+  const bamNut = async (id) => { const n = nutLopNoi(id); chay('veLopNoi()'); await n.onclick(); await nghi(); };
+  const w = () => JSON.parse(chay('JSON.stringify(S.nhanBanWizard)'));
+  const TOT = { thanhCong: true, thoiLuong: 20, diem: 80, snrDb: 30, speechRatio: 80, peaks: [], goldenWindow: { start: 1, end: 9, duration: 8 } };
+
+  await mo();
+  await bamNut('nbBatDau');
+  ok(daGoi('nhan_ban_giong').length === 0 && w().loiO.tep && w().loiO.dongY && /id="nbLoi_tep" role="alert"/.test(LOPNOI),
+    'thiếu tệp và thiếu xác nhận thì báo tại chỗ, không chạy', w());
+  for (const [nhan, pt] of [['đọc hỏng', { thanhCong: false, loi: 'libav err' }], ['không trả lời', null], ['quá ngắn', { ...TOT, thoiLuong: 2 }]]) {
+    await mo(); traPt = pt; await bamNut('nbChonTep');
+    ok(w().loiO.tep && !w().fileDaChon && !w().phanTich && !w().dangDocTep && !/libav/.test(LOPNOI), `tệp ${nhan}: nói lý do, không nhận tệp`, w());
+  }
+  await mo(); traPt = { ...TOT, diem: 30 }; await bamNut('nbChonTep');
+  ok(/Nên thu lại/.test(LOPNOI) && !/Đạt chuẩn/.test(LOPNOI), 'bản ghi điểm thấp không được khen «Đạt chuẩn»');
+  traPt = TOT; await bamNut('nbChonTep');
+  ok(w().fileDaChon && w().startTrim === 1 && w().endTrim === 9, 'tệp tốt thì nhận và chọn sẵn đoạn');
+  const chk = nutLopNoi('nbDongY'); chay('veLopNoi()');
+  chk.onchange({ target: { checked: true } });
+  ok(w().dongY === true && /id="nbDongY" checked/.test(LOPNOI), 'ô xác nhận giữ được dấu tích sau khi vẽ lại');
+  const soat = (bo) => JSON.parse(chay(`JSON.stringify(soatNhanBan({...S.nhanBanWizard, ...${J(bo)}}))`));
+  ok(J(soat({})) === '{}', 'đủ hết thì không còn lỗi nào', soat({}));
+  ok(soat({ endTrim: 3 }).doan && soat({ startTrim: 18, endTrim: 60 }).doan, 'đoạn dưới 3 giây (kể cả vượt cuối tệp) bị chặn');
+  ok(soat({ tenGiong: '' }).ten && soat({ tenGiong: 'giọng BÀ nội' }).ten, 'tên trống hoặc trùng bị chặn');
+  ok(!soat({ dongY: true }).dongY && soat({ dongY: false }).dongY, 'chưa tích xác nhận thì chặn');
+
+  const bd = async () => { delete NUT['#nbTenGiong']; await bamNut('nbBatDau'); };
+  await bd();
+  ok(J(daGoi('nhan_ban_giong')[0]) === J(['nhan_ban_giong', 'Giọng thử', 'C:\\ghi.wav', 1, 9, false, 'vi']) && w().buoc === 4,
+    'bắt đầu thì gửi đúng tên, tệp và đoạn', daGoi('nhan_ban_giong'));
+  ctx.window.gd.tienDoGiong('Đang trích xuất đặc trưng âm sắc nơ-ron (VieNeu-TTS)...');
+  ok(/Bước 2\/3 · học chất giọng/.test(chuThuong(LOPNOI)) && !/nơ-ron|vector/.test(LOPNOI), 'tiến độ nói bằng lời thường');
+  ok(/Đang tạo giọng Giọng thử · bước 2\/3/.test(chuThuong(chay('veTrangThai()'))), 'thanh dưới báo đang tạo giọng');
+  ctx.window.gd.giongLoi('Lỗi: tensor <x>');
+  await nghi();
+  ok(w().buoc === 3 && /dừng ở bước 2\/3/.test(chuThuong(LOPNOI)) && /vẫn còn nguyên/.test(LOPNOI) && /tensor &lt;x&gt;/.test(LOPNOI)
+    && /Tạo lại/.test(LOPNOI), 'lỗi hiện ngay trong hộp: bước nào, làm gì tiếp', chuThuong(LOPNOI).slice(0, 300));
+  ok(w().fileDaChon && w().dongY && w().tenGiong === 'Giọng thử', 'điều đã điền còn nguyên để tạo lại');
+
+  await bd();
+  bam('#nbChayNen');
+  ok(!w() && chay('S.dangNhanBan'), 'chạy nền: hộp đóng, việc không huỷ');
+  chay('nhanBanGiong()');
+  ok(w().buoc === 4 && w().tenGiong === 'Giọng thử', 'bấm Nhân bản lúc đang chạy thì mở lại tiến độ');
+  bam('#nbChayNen');
+  ctx.window.gd.giongLoi('hỏng'); await nghi();
+  ok(!chay('S.dangNhanBan') && /Chưa tạo được giọng/.test(toast().tieuDe), 'lỗi lúc chạy nền vẫn báo', toast());
+  bam('[data-baonut]', { baonut: 'taolai' });
+  ok(w() && w().buoc === 3 && w().loiMsg === 'hỏng' && w().fileDaChon, 'nút trong báo lỗi mở lại hộp với đủ thông tin', w());
+  await bd(); bam('#nbChayNen');
+  ctx.window.gd.giongXong('Giọng thử'); await nghi();
+  ok(!chay('S.dangNhanBan') && /Giọng thử/.test(toast().ten), 'xong lúc chạy nền thì báo');
+  chay(`S = {...S, exporting: false}`);
+  ok(!/Voice Cloning/.test(chay(`veHopNhanBanGiong({buoc: 1})`)), 'hộp không dùng chữ tiếng Anh');
+  ok(/Học từ 8,0 giây/.test(chuThuong(chay(`veHopNhanBanGiong({buoc: 5, startTrim: 1, endTrim: 9, tenGiong: 'A'})`))), 'bước cuối ghi độ dài mẫu đã học');
+}
+
 console.log(`\n${lech ? 'ĐỎ' : 'XANH'} — ${dat} đạt, ${lech} lệch`);
 process.exit(lech ? 1 : 0);
