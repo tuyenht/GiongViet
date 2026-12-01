@@ -262,6 +262,79 @@ ok(chay("TAI_LIEU['thu.txt'].doan[1].chu").includes('dòng'), 'đã thay chữ',
 ok(chay('S.situation') === 'am_thanh_cu',
    'sửa văn bản xong thì bật tình huống "âm thanh cũ"', chay('S.situation'));
 
+console.log('\n--- L2. Dải "âm thanh cũ" nói đúng đoạn vừa đổi, và nghe lại đúng những đoạn ấy ---');
+{
+  chay('dungPhat()');
+  chay("TAI_LIEU['thu.txt'].doan = ['an an', 'bình', 'an', 'cúc', 'An']"
+       + ".map((chu) => ({ kieu: 'body', chu })); ketQuaTim = []; timThu = 0");
+  goiSangPython.length = 0;
+  ketQuaGia.moi_dat_doan = { ok: true };
+  await chayPhat('guiDoanSangPython(true)');
+  goiSangPython.length = 0;
+  chay("thayThe('an', 'em', true)");
+  ok(chay("TAI_LIEU['thu.txt'].doan.map((d) => d.chu).join('|')") === 'em em|bình|em|cúc|em',
+     'thay tất cả, không phân biệt hoa thường');
+  ok(chay("dienDoanDaSua(DAI_CANH_BAO.am_thanh_cu.noi)")
+       === '3 đoạn đã đổi: đoạn 1, 3 và 5. Nghe lại hoặc xuất lại để lấy bản mới.',
+     'dải nêu đúng ba đoạn vừa đổi', chay("dienDoanDaSua(DAI_CANH_BAO.am_thanh_cu.noi)"));
+  ok(chay("dienDoanDaSua(DAI_CANH_BAO.am_thanh_cu.nut[0].nhan)") === 'Nghe lại 3 đoạn', 'nút đếm đúng');
+  ok(goiSangPython.some((g) => g[0] === 'moi_dat_doan' && g[1][0].chu === 'em em'),
+     'chữ thay dài BẰNG chữ cũ vẫn gửi bài mới sang máy đọc');
+
+  // Xoá đoạn 2: ba đoạn đã đổi nay là 1, 2 và 4. Số cũ mà còn dùng là nghe nhầm.
+  chay("TAI_LIEU['thu.txt'].doan.splice(1, 1)");
+  ok(chay('soDoanDaSua().join()') === '1,2,4', 'xoá đoạn phía trên thì số đoạn dời theo',
+     chay('soDoanDaSua().join()'));
+
+  chay("moHinh = { trangThai: 'san_sang' }");
+  goiSangPython.length = 0;
+  await chayPhat('LENH_CANH_BAO.nghe_lai_doan_da_sua()');
+  const daNghe = () => goiSangPython.filter((g) => g[0] === 'moi_nghe_doan').map((g) => g[1]).join();
+  ok(daNghe() === '1', 'nghe lại bắt đầu từ đoạn đổi đầu tiên', daNghe());
+  day({ state: 'dang_doc', doan: 1, thoiLuong: 1 });
+  day({ state: 'san_sang', pos: 1 });
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  day({ state: 'dang_doc', doan: 2, thoiLuong: 1 });
+  day({ state: 'san_sang', pos: 1 });
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  ok(daNghe() === '1,2,4', 'hết đoạn này thì sang đoạn đổi kế tiếp', daNghe());
+  day({ state: 'san_sang', pos: 1 });
+  await new Promise((r) => setTimeout(r, 0));
+  ok(daNghe() === '1,2,4' && chay('S.view') === 'san_sang', 'đọc đủ ba đoạn thì dừng');
+
+  await chayPhat("dat({ ...S, situation: 'am_thanh_cu' }); LENH_CANH_BAO.nghe_lai_doan_da_sua()");
+  chay('dungPhat()');
+  goiSangPython.length = 0;
+  day({ state: 'san_sang', pos: 1 });
+  await new Promise((r) => setTimeout(r, 0));
+  ok(!daNghe(), 'bấm Dừng giữa chừng thì KHÔNG tự đọc tiếp đoạn sau');
+
+  // Thay từng chỗ: đúng chỗ đang đứng, không phải chỗ khớp đầu tiên của đoạn.
+  chay("TAI_LIEU['thu.txt'].doan = [{ kieu: 'body', chu: 'ba ba ba' }]; chayTim('ba'); toiKetQua(1)");
+  chay("thayThe('ba', 'má', false)");
+  ok(chay("TAI_LIEU['thu.txt'].doan[0].chu") === 'ba má ba', 'thay đúng chỗ đang đứng',
+     chay("TAI_LIEU['thu.txt'].doan[0].chu"));
+  chay("thayThe('ba', 'má', false)");
+  ok(chay("TAI_LIEU['thu.txt'].doan[0].chu") === 'ba má má', 'bấm lần nữa thì sang chỗ kế',
+     chay("TAI_LIEU['thu.txt'].doan[0].chu"));
+  chay("chayTim('ba'); thayThe('ba', '$& $1', false)");
+  ok(chay("TAI_LIEU['thu.txt'].doan[0].chu") === '$& $1 má má', 'dấu $ trong chữ thay là chữ thường',
+     chay("TAI_LIEU['thu.txt'].doan[0].chu"));
+  ok(chay("hoanTac('thu.txt')") && chay("TAI_LIEU['thu.txt'].doan[0].chu") === 'ba má má',
+     'thay nhầm thì Hoàn tác lấy lại được');
+
+  // Gõ sửa mà độ dài không đổi: lần Nghe kế vẫn phải gửi bài mới.
+  await chayPhat('guiDoanSangPython(true)');
+  ketQuaGia.moi_dat_doan = { ok: true };
+  await chayPhat('guiDoanSangPython(true)');
+  goiSangPython.length = 0;
+  chay("chuDangGo({ textContent: 'bà má má', closest: () => ({ dataset: { doan: '1' } }) })");
+  await chayPhat('guiDoanSangPython()');
+  ok(goiSangPython.some((g) => g[0] === 'moi_dat_doan'), 'gõ sửa cùng độ dài thì lần Nghe kế gửi bài mới');
+  delete ketQuaGia.moi_dat_doan;
+  chay("TAI_LIEU['thu.txt'].doan = [{ kieu: 'head', chu: 'ĐẦU BÀI' }, { kieu: 'body', chu: 'Một dòng ngắn.' }]");
+}
+
 console.log('\n--- M. Hộp thoại xuất ---');
 chay("dat({ ...S, situation: 'binh_thuong' }); moHopXuat();");
 await new Promise((r) => setTimeout(r, 0));

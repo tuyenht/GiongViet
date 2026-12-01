@@ -935,7 +935,7 @@ for (const [ma, ten] of chay('TEN_TINH_HUONG')) {
   // Phải khớp chính xác: 'class="dai' còn trúng cả 'class="daitab"'.
   const coDai = co('class="dai"') || co('class="dai ');
   ok(coDai === !!d, `${ten} → ${d ? 'có dải' : 'không dải'}`);
-  if (d) ok(co(d.noi.slice(0, 40)), `   nội dung nguyên văn`);
+  if (d) ok(co(chay(`dienDoanDaSua(DAI_CANH_BAO['${ma}'].noi)`).slice(0, 40)), `   nội dung nguyên văn`);
 }
 
 console.log('\n--- J. Tình huống khoá đúng nút ---');

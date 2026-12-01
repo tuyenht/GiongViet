@@ -294,6 +294,37 @@ function lyDoKhoa(S) {
   return d.ten.replace('{giong}', giong ? giong.ten : '');
 }
 
+/* Những đoạn vừa bị Tìm và thay thế đổi chữ: [{ n, chu }] của tệp `ten`. Nhớ cả
+   chữ chứ không chỉ số, vì số đoạn xê dịch ngay khi người dùng tách hay xoá một
+   đoạn phía trên — nghe lại theo số cũ là nghe nhầm đoạn. */
+let doanDaSua = { ten: '', ds: [] };
+
+/** Số thứ tự HIỆN TẠI của những đoạn đã đổi; đoạn nào không còn thì bỏ. */
+function soDoanDaSua() {
+  if (doanDaSua.ten !== tenTepDangXem(S)) return [];
+  const doan = doanDangXem(S, TAI_LIEU);
+  // Hai đoạn có thể trùng chữ nhau, nên mỗi đoạn trên màn hình chỉ nhận một lần.
+  const daNhan = new Set();
+  doanDaSua.ds.slice().sort((a, b) => a.n - b.n).forEach(({ n, chu }) => {
+    if (!chu.trim()) return;
+    const trung = (k) => !daNhan.has(k) && doan[k - 1] && doan[k - 1].chu === chu;
+    const so = trung(n) ? n : doan.findIndex((_, i) => trung(i + 1)) + 1;
+    if (so) daNhan.add(so);
+  });
+  return Array.from(daNhan).sort((a, b) => a - b);
+}
+
+function dienDoanDaSua(mau) {
+  if (!/\{(doanDaDoi|soDoan)\}/.test(mau)) return mau;
+  const so = soDoanDaSua();
+  // Dải chỉ có một dòng: quá năm đoạn thì nêu năm đoạn đầu, phần còn lại đếm gộp.
+  const nhom = so.length > 5 ? so.slice(0, 5).concat(`${so.length - 5} đoạn khác`) : so;
+  const ke = nhom.length > 1
+    ? nhom.slice(0, -1).join(', ') + ' và ' + nhom[nhom.length - 1] : String(nhom[0] || '');
+  return mau.replace('{doanDaDoi}', so.length ? `${so.length} đoạn đã đổi: đoạn ${ke}. ` : '')
+    .replace('{soDoan}', so.length ? `${so.length} đoạn` : 'từ đầu');
+}
+
 function veCanhBao() {
   if (S.dangChuanBiDich) {
     return `
@@ -336,11 +367,11 @@ function veCanhBao() {
     <span class="dai__icon">${ic('canhbao', 18)}</span>
     <span class="dai__than">
       <span class="dai__ten">${esc(ten)}</span>
-      <div class="dai__noi">${esc(d.noi)}</div>
+      <div class="dai__noi">${esc(dienDoanDaSua(d.noi))}</div>
     </span>
     <span class="dai__nut">${d.nut.map((n) =>
       `<button class="nut ${n.acc ? 'nut--acc' : 'nut--vien'}"
-               data-canhbao="${esc(n.lam || '')}">${esc(n.nhan)}</button>`).join('')}</span>
+               data-canhbao="${esc(n.lam || '')}">${esc(dienDoanDaSua(n.nhan))}</button>`).join('')}</span>
   </div>`;
 }
 
@@ -360,8 +391,14 @@ const LENH_CANH_BAO = {
   // Bản mẫu nhảy tới đúng chỗ sẽ bị cắt rồi trả màn về bình thường.
   xem_cho_cat: () => dat({ ...S, situation: 'binh_thuong', sel: 9, pos: 9 }),
   nghe_lai_doan_da_sua: () => {
-    dat({ ...S, situation: 'binh_thuong', sel: 4, pos: 4 });
+    const s2 = { ...S, situation: 'binh_thuong' };
+    const so = soDoanDaSua();
+    const viKhoa = lyDoKhoa(s2);
+    if (viKhoa) return moBao(viKhoa, 'Chưa nghe được');
+    if (!so.length) { dat(ngheToanBo(s2)); batDauPhat(); return; }
+    dat(ngheRiengDoan(s2, so[0]));
     batDauPhat();
+    hangNgheLai = { doan: so[0], sau: so.slice(1) };
   },
 };
 
@@ -1906,6 +1943,20 @@ function doanKeTiep(doan, tu) {
 
    Cùng một mã cho cả hai, không đẻ ra hai bản phải đồng bộ với nhau. */
 
+/* Hàng chờ của nút "Nghe lại N đoạn": đang nghe riêng `doan`, hết thì tới `sau`.
+   Nghe đoạn khác, dừng, lỗi hay đổi tệp là hàng chờ tự mất tác dụng. */
+let hangNgheLai = null;
+
+/** Đoạn kế trong hàng chờ, 0 = không có gì để nghe tiếp. Gọi lúc MỘT đoạn vừa hết. */
+function doanNgheLaiKe() {
+  const h = hangNgheLai;
+  hangNgheLai = null;
+  if (!h || S.mode !== 'one' || S.view !== 'dang_doc' || S.pos !== h.doan) return 0;
+  const ke = h.sau.find((n) => n <= doanDangXem(S, TAI_LIEU).length) || 0;
+  if (ke) hangNgheLai = { doan: ke, sau: h.sau.filter((n) => n > ke) };
+  return ke;
+}
+
 async function batDauPhat(tiepTuc = false) {
   clearInterval(dongHoPhat);
   daTamDung = false;
@@ -1955,7 +2006,14 @@ async function batDauPhat(tiepTuc = false) {
     if (giayDoanNay < dai) { veNhipDoc(); return; }
 
     // Nghe riêng thì hết đoạn là dừng, không chạy tiếp.
-    if (S.mode === 'one') { dungPhat(); return; }
+    if (S.mode === 'one') {
+      const tiep = doanNgheLaiKe();
+      if (!tiep) { dungPhat(); return; }
+      S = ngheRiengDoan(S, tiep);
+      giayDoanNay = 0;
+      veNhipDoc();
+      return;
+    }
     const ke = doanKeTiep(doan, S.pos);
     if (!ke) { dungPhat(); return; }
 
@@ -1968,6 +2026,7 @@ async function batDauPhat(tiepTuc = false) {
 }
 
 function dungPhat() {
+  hangNgheLai = null;
   if (S.dangNgheThu) dungNgheThu();
   clearInterval(dongHoPhat);
   pythonLai = false;
@@ -2191,22 +2250,60 @@ function thayThe(tim, thay, tatCa) {
   if (!t) return 0;
 
   let dem = 0;
-  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), tatCa ? 'gi' : 'i');
-  const batDau = tatCa ? 0 : Math.max(0, (ketQuaTim[timThu] || {}).doan - 1);
-  for (let i = batDau; i < t.doan.length; i++) {
-    if (!re.test(t.doan[i].chu)) continue;
+  /* Thay bằng HÀM chứ không bằng chuỗi: chuỗi thay có "$&" hay "$1" thì replace
+     hiểu là mã riêng của nó, gõ "giá $1" ra chữ khác. */
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const doiMoi = [];
+  const ghi = (i, chu) => {
+    if (!doiMoi.length) ghiLichSu(ten, t.doan);
+    t.doan[i] = { ...t.doan[i], chu };
+    doiMoi.push({ n: i + 1, chu });
+  };
+  /* Thay MỘT chỗ thì thay đúng chỗ đang đứng. Danh sách chỗ khớp có thể đã cũ
+     (người dùng vừa gõ thêm), nên phải soi lại chữ tại đúng vị trí ấy trước. */
+  const dangDung = ketQuaTim[timThu];
+  const chuO = (dangDung && t.doan[dangDung.doan - 1] && t.doan[dangDung.doan - 1].chu) || '';
+  const dungChoCu = !tatCa && !!chuO
+    && chuO.slice(dangDung.viTri, dangDung.viTri + q.length).toLowerCase() === q.toLowerCase();
+  let choThay = 0;
+  if (dungChoCu) {
+    choThay = dangDung.viTri;
+    ghi(dangDung.doan - 1, chuO.slice(0, choThay) + (thay || '') + chuO.slice(choThay + q.length));
+    dem = 1;
+  }
+  const batDau = tatCa ? 0 : Math.max(0, ((dangDung || {}).doan || 1) - 1);
+  for (let i = batDau; i < t.doan.length && (tatCa || !dem); i++) {
     const truoc = t.doan[i].chu;
-    t.doan[i] = { ...t.doan[i], chu: truoc.replace(re, thay || '') };
-    dem += tatCa ? (truoc.match(new RegExp(re.source, 'gi')) || []).length : 1;
-    if (!tatCa) break;
+    let trongDoan = 0;
+    const sau = truoc.replace(re, (cu, viTri) => {
+      if (!tatCa && trongDoan) return cu;
+      choThay = viTri;
+      trongDoan += 1;
+      return thay || '';
+    });
+    if (!trongDoan) continue;
+    ghi(i, sau);
+    dem += trongDoan;
   }
   if (dem) {
+    // Dải đang hiện thì cộng dồn; chưa hiện thì đây là một lượt sửa mới.
+    const cu = S.situation === 'am_thanh_cu' && doanDaSua.ten === ten ? doanDaSua.ds : [];
+    const daDoi = new Set(doiMoi.map((x) => x.n));
     danhDauSua();
     dungPhat();
     // Sửa văn bản xong thì bản âm thanh đã nghe là bản cũ — đúng tình huống 5.
-    dat({ ...S, situation: 'am_thanh_cu' });
+    doanDaSua = { ten, ds: cu.filter((x) => !daDoi.has(x.n)).concat(doiMoi) };
     chayTim(q);
-    guiDoanSangPython();
+    // Thay xong một chỗ thì đứng sẵn ở chỗ KẾ, bấm Thay thế lần nữa là thay tiếp.
+    if (!tatCa && ketQuaTim.length) {
+      const d = doiMoi[0].n, v = choThay + (thay || '').length;
+      timThu = Math.max(0, ketQuaTim.findIndex(
+        (x) => x.doan > d || (x.doan === d && x.viTri >= v)));
+    }
+    dat({ ...S, situation: 'am_thanh_cu' });
+    /* ÉP gửi: dấu vân của tài liệu chỉ đếm số chữ, thay bằng chữ dài bằng đúng
+       chữ cũ thì nó tưởng không có gì đổi và loa đọc bản cũ. */
+    guiDoanSangPython(true);
   }
   return dem;
 }
@@ -4648,6 +4745,8 @@ datNguoiNhan((goi) => {
     clearInterval(dongHoPhat); dongHoPhat = 0; pythonLai = false;
     dungToChu(); traLaiChuThuong(nodeDoan[posDaVe - 1]);
     daTamDung = false;
+    const tiep = doanNgheLaiKe();
+    if (tiep) { dat(ngheRiengDoan({ ...S, situation: 'binh_thuong' }, tiep)); batDauPhat(); return; }
     dat({ ...S, view: 'san_sang' });
     return;
   }
@@ -4701,6 +4800,8 @@ function chuDangGo(nut) {
   const t = TAI_LIEU[ten];
   if (!n || !t || !t.doan[n - 1]) return;
   t.doan[n - 1] = { ...t.doan[n - 1], chu: nut.textContent };
+  // Buộc lần Nghe kế gửi lại bài: sửa mà không đổi độ dài thì dấu vân y nguyên.
+  vanTayDaGui = '';
   danhDauSua();
   henLuuHoSo();
 

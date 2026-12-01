@@ -52,8 +52,9 @@ const DAI_CANH_BAO = {
   am_thanh_cu: {
     muc: 'warn',
     ten: 'Bạn vừa sửa văn bản, bản đã nghe là bản cũ',
-    noi: '3 đoạn đã đổi: đoạn 4, 9 và 10. Nghe lại hoặc xuất lại để lấy bản mới.',
-    nut: [{ nhan: 'Nghe lại 3 đoạn', acc: false, lam: 'nghe_lai_doan_da_sua' }],
+    // {doanDaDoi} và {soDoan} do giao diện điền từ những đoạn THẬT vừa đổi.
+    noi: '{doanDaDoi}Nghe lại hoặc xuất lại để lấy bản mới.',
+    nut: [{ nhan: 'Nghe lại {soDoan}', acc: false, lam: 'nghe_lai_doan_da_sua' }],
   },
 };
 
