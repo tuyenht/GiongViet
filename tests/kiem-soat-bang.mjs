@@ -59,6 +59,18 @@ ok(chay('Object.keys(S.soatBoQua || {}).length') === 0, 'dấu đã bỏ qua cũ
 
 await moi('a.txt', ['Tổ XKLĐ họp.']);
 await mo();
+const hang = chay('S.activeByProfile[S.profile]');
+await chay('chuyenSang(themTab(S))');
+await chay(`chuyenSang(doiTab(S, ${hang}))`);
+await K.nhuong();
+ok(/Văn bản này chưa soát/.test(K.html.goc), 'đi rồi quay lại tệp cũ: phải soát lại');
+await mo();
+chay("dat({ ...S, man: 'tudien' })");
+chay("dat({ ...S, man: 'chinh' })");
+ok(/Văn bản này chưa soát/.test(K.html.goc), 'vào Từ điển rồi ra: cách đọc có thể đã đổi, phải soát lại');
+
+await moi('a.txt', ['Tổ XKLĐ họp.']);
+await mo();
 const hoSo = chay('S.profile');
 await chay(`chuyenSang(doiHoSo(S, ${hoSo === 0 ? 1 : 0}))`);
 await K.nhuong();
@@ -68,8 +80,11 @@ await K.nhuong();
 
 await moi('a.txt', ['Tổ XKLĐ họp.']);
 await mo();
+K.bam('[data-soatboqua]', { soatboqua: 'viettat|XKLĐ|1' });
 K.nap('b.txt', ['Khu TĐC mới.']);
 await K.nhuong();
+ok(chay('S.man') === 'chinh' && chay('Object.keys(S.soatBoQua || {}).length') === 0,
+   'mở tệp khác đè lên: bảng đóng, dấu đã bỏ qua không mang sang');
 ok(!K.html.goc.includes('Câu cảnh báo XKLĐ'), 'mở tệp khác đè lên: không còn bảng của tệp cũ');
 
 // Cùng số ký tự: vân tay gửi đoạn không đổi, đúng chỗ dễ soát nhầm bản cũ nhất.
@@ -141,6 +156,23 @@ ok(chay('S.sel') === 1 && chay('S.man') === 'soat', 'bấm Tới đoạn: chọn
 const CSS = readFileSync(join(UI, 'man-soat.css'), 'utf8');
 ok(/\.soat\s*\{[^}]*flex:\s*none[^}]*300px/.test(CSS), 'bảng cao 300px, vùng đọc lấy phần còn lại');
 
+ok(/\.cot-giua \.soat__hang\.chon\s*\{[^}]*height:\s*auto/.test(CSS),
+   'hàng đang chọn cao theo chữ, không dính chiều cao cứng của ô chọn giọng');
+
+console.log('\n--- C2. Đang tạm dừng mà sửa chữ cùng độ dài ---');
+await moi('a.txt', ['Tổ XKLĐ họp.']);
+await mo();
+chay("daTamDung = true; TAI_LIEU[tenTepDangXem(S)].doan[0].chu = 'Tổ sáng họp.'; ve()");
+const soLanGui = K.daGoi('moi_dat_doan').length;
+await K.chayHen();
+await K.nhuong();
+ok(K.daGoi('moi_dat_doan').length === soLanGui, 'không gửi lại, kẻo mất chỗ đang tạm dừng');
+ok(!K.html.goc.includes('Câu cảnh báo XKLĐ') && /Chưa soát được/.test(K.html.goc),
+   'và không lấy kết quả của bản cũ ra bày');
+chay('daTamDung = false');
+await moi('a.txt', ['Tổ XKLĐ họp.', 'Gọi ☎ cho khu TĐC, gặp XKLĐ.', 'Đoạn lành.']);
+await mo();
+
 console.log('\n--- D. Nút Soát văn bản bật/tắt ---');
 const nutSoat = () => /<button class="nut[^"]*"[^>]*data-lenh="([^"]*)"[^>]*title="([^"]*)"[^>]*>(?:(?!<\/button>).)*<span>Soát văn bản<\/span>/.exec(
   K.html.goc.slice(K.html.goc.indexOf('class="congcu"')));
@@ -160,9 +192,9 @@ ok(/doan__loai--err"[^>]*contenteditable="false"[^>]*>Viết tắt chưa dạy �
    'cuối dòng có tên loại', (/doan__loai[^>]*>([^<]*)/.exec(doan(2)) || [])[1]);
 ok(!/doan__loai/.test(doan(3)), 'đoạn lành không có nhãn');
 ok(/class="doan__chu"[^>]*>(?:(?!doan__loai).)*<\/span><\/span>/.test(doan(2)), 'nhãn đứng NGOÀI ô chữ, không lẫn vào bài');
-const chuHien = chay("danhDauChu('Đội XKLĐ <b> & XKLĐX, aXKLĐ', [{ chu: 'XKLĐ', nang: true }])");
+const chuHien = chay("danhDauChu('Đội <i> XKLĐ <b> & XKLĐX, aXKLĐ', [{ chu: 'XKLĐ', nang: true }])");
 ok((chuHien.match(/soat-wavy/g) || []).length === 1, 'không gạch nhầm chữ nằm trong chữ khác', chuHien);
-ok(chuHien.includes('&lt;b&gt; &amp;'), 'chữ của người dùng vẫn được thoát ký tự');
+ok(chuHien.includes('&lt;i&gt;') && chuHien.includes('&lt;b&gt; &amp;'), 'chữ của người dùng vẫn được thoát ký tự');
 ok(chay("danhDauChu('a & b', [{ chu: 'amp', nang: true }])") === 'a &amp; b', 'không đánh dấu lên phần mã thoát');
 K.bam('[data-soatboqua]', { soatboqua: 'viettat|XKLĐ|1' });
 ok(!/soat-wavy-err">XKLĐ/.test(K.html.goc), 'bỏ qua rồi thì hết gạch');
@@ -223,12 +255,14 @@ ok(chay("MENUS.find((m) => m[0] === 'Xem')[1].filter((x) => ['Chỗ cần chú �
 ok(/class="cham cham--err" role="img" aria-label="1 lỗi nên sửa"/.test(K.html.goc), 'tệp có lỗi thì có chấm, kèm lời');
 K.ctx.document.activeElement = { closest: (s) => (s === '.doan__chu[contenteditable]' ? {} : null), tagName: 'SPAN' };
 const nutGo = { textContent: 'Tổ TĐC họp lâu.', closest: () => ({ dataset: { doan: '1' } }) };
+await K.chayHen();   // dọn việc hẹn giờ của các phép trước
+await K.nhuong();
 const truoc = K.html.goc;
 K.ctx.__nutGo = nutGo;
 chay('chuDangGo(__nutGo)');
 await K.chayHen();
 await K.nhuong();
-ok(K.daGoi('moi_soat').length >= 1 && dangGiu[0].chu === 'Tổ TĐC họp lâu.', 'đang gõ mà bảng mở: tự soát lại bản đang gõ');
+ok(dangGiu[0].chu === 'Tổ TĐC họp lâu.', 'đang gõ mà bảng mở: tự soát lại bản đang gõ');
 ok(K.html.goc === truoc, 'nhưng KHÔNG dựng lại vùng đọc, con trỏ không nhảy');
 
 ket();

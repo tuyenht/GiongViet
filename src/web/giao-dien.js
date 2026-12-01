@@ -548,7 +548,7 @@ function veCotTrai() {
 function veVungDoc() {
   const doan = doanDangXem(S, TAI_LIEU);
   if (!doan.length) return `<div class="doc">${veRong()}</div>`;
-  ketQuaDangVe = S.man === 'soat' ? ketQuaSoat() : null;
+  ketQuaDangVe = S.man === 'soat' && S.view !== 'dang_doc' ? ketQuaSoat() : null;
 
   return `
   <div class="doc">
@@ -604,7 +604,7 @@ function veDoan(d, n) {
   /* Đang đọc thì không gạch: nhịp tô chữ bọc lại từng chữ trong ô này. */
   let chuHien = esc(d.chu);
   let nhanSoat = '';
-  if (S.man === 'soat' && S.view !== 'dang_doc' && ketQuaDangVe) {
+  if (ketQuaDangVe) {
     const dau = dauSoatCuaDoan(S, ketQuaDangVe, n, d.chu);
     nhanSoat = dau.nhan;
     if (dau.muc.length) chuHien = danhDauChu(d.chu, dau.muc);
@@ -1253,6 +1253,8 @@ function ve() {
   document.documentElement.style.setProperty('--zoom-doc', (S.zoom || 100) / 100);
 
   const toan = MAN_TOAN_CUA_SO[S.man];
+  // Vào Từ điển, Cài đặt… là cách đọc có thể đổi mà chữ không đổi: phải soát lại.
+  if (toan) boKetQuaSoat();
   $('#goc').innerHTML = toan
     /* Màn đứng riêng: bỏ hết khung của màn chính — không thanh menu, không thanh
        công cụ, không dải tệp, không hai cột, không dải phát. Chỉ còn thanh tiêu
@@ -5481,7 +5483,7 @@ function veBangSoat() {
   const coChu = doanDangXem(S, TAI_LIEU).length > 0;
   const kq = ketQuaSoat();
   const hong = dauSoatHong === dauVanBan();
-  if (!kq && coChu && !hong) henSoatLai();
+  if (!kq && coChu) henSoatLai();
   return veManSoat(S, kq, hong, coChu);
 }
 

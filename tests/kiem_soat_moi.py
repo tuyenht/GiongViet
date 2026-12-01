@@ -163,6 +163,10 @@ ok("9 giờ 30" in soat_cau("Họp lúc 9h30.")["chuanHoa"]["dong"][0]["doc"],
 for cau in ["Nghỉ từ 31/8/2026 đến 2/9.", "Họp lúc 8h30.", "Gọi 0912 345 678 hoặc 1900 6868.",
             "Cân 20g đường, 500g bột.", "Mã 12-34-5678-9."]:
     ok(loai_cua(cau) == [], f"may doc dung hoac khong phai ngay gio, im lang: {cau}", loai_cua(cau))
+ok([v["muc"] for v in soat_cau("Họp ngày 05-10-2026.")["chuY"]["vanDe"]] == ["nang"],
+   "ngay doc sai la LOI, khong phai canh bao")
+for cau in ("Mã 45-13-2026.", "Hẹn lúc 25g30.", "Hẹn lúc 9g75."):
+    ok(loai_cua(cau) == [], f"khong the la ngay gio thi im lang: {cau}", loai_cua(cau))
 ok(loai_cua("Ngày 32/13/2026.") == [("ngay", 1, "32/13/2026")], "ngay khong co that thi bao")
 
 print("\n--- K. Doan dai: chi bao khi may phai ngat GIUA cau ---")
