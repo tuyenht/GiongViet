@@ -770,10 +770,14 @@ function vbgNgay(gt) {
 
 /* Hỏi Python lời đọc của mọi ô sắp dùng. `goi(ds)` trả mảng kết quả cùng thứ tự. */
 async function vbgNapLoiDoc(cur, dsDong, goi) {
-  const can = new Map();
+  const can = new Map(), dangDung = new Set();
   const them = (cach, gt) => {
     const k = _vbgKhoa(cach, gt);
-    if (gt !== '' && !_vbgKhoDoc.has(k)) can.set(k, [cach, gt]);
+    if (gt === '') return;
+    dangDung.add(k);
+    const co = _vbgKhoDoc.get(k);
+    if (!co) can.set(k, [cach, gt]);
+    else { _vbgKhoDoc.delete(k); _vbgKhoDoc.set(k, co); }   // vừa dùng: dời xuống cuối
   };
   const quy = cur.rule || {};
   (cur.cols || []).forEach((c, i) => {
@@ -785,14 +789,19 @@ async function vbgNapLoiDoc(cur, dsDong, goi) {
       if (c.letter === quy.ngayCol) them('Ngày tháng', gt);
     });
   });
-  // Chặn kho phình vô hạn khi chương trình mở suốt nhiều ngày.
-  if (_vbgKhoDoc.size > 60000) _vbgKhoDoc.clear();
   const ds = [...can.entries()];
   for (let i = 0; i < ds.length; i += 2000) {
     const khuc = ds.slice(i, i + 2000);
     const ra = await goi(khuc.map((x) => x[1]));
     if (!Array.isArray(ra) || ra.length !== khuc.length) return false;
     khuc.forEach((x, j) => _vbgKhoDoc.set(x[0], ra[j]));
+  }
+  /* Chặn kho phình khi chương trình mở suốt nhiều ngày: chỉ bỏ ô lâu không dùng
+     ở đầu kho. Xoá sạch cả kho là mất luôn lời đọc của chính bảng đang mở. */
+  let thua = _vbgKhoDoc.size - Math.max(60000, dangDung.size);
+  for (const k of _vbgKhoDoc.keys()) {
+    if (thua <= 0) break;
+    if (!dangDung.has(k)) { _vbgKhoDoc.delete(k); thua -= 1; }
   }
   return true;
 }

@@ -362,5 +362,13 @@ oMau.selectionStart = 0; oMau.selectionEnd = 4;
 await bam('[data-vbginsert]', { vbginsert: '{so}' });
 ok(oMau.value === '{so} mời {ten}', 'đang bôi đen: biến thay phần bôi đen', oMau.value);
 
+chay(`vbgMauDangMo().cols = [{ letter: 'C', head: 'Tiền', varName: '{sotien}', read: 'Số tiền' }];
+  vbgMauDangMo().rows = [{ C: '500.000' }]; _vbgKhoDoc.clear();`);
+const napLon = () => chay(`vbgNapLoiDoc(vbgMauDangMo(), vbgMauDangMo().rows, async (ds) => ds.map(() => ({ noi: 'đã đổi', so: 1, ngay: '' })))`);
+await napLon();
+chay(`for (let i = 0; i < 60001; i++) _vbgKhoDoc.set('lap ' + i, { noi: '', so: null, ngay: '' });`);
+await napLon();
+ok(chay(`vbgDocO('Số tiền', '500.000')`) === 'đã đổi', 'bảng rất lớn: dọn kho lời đọc xong, ô đang dùng vẫn có lời đọc');
+
 console.log(`\n${loi ? `ĐỎ — ${loi} chỗ lệch` : 'XANH — Văn bản ghép chạy thật từ nút bấm tới bài đọc'}`);
 process.exit(loi ? 1 : 0);
