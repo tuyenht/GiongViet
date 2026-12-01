@@ -2181,6 +2181,7 @@ function veLopNoi() {
                 + (S.hopTin ? veHopTin(S.hopTin) : '')
                 + (S.gdocOpen ? veHopGoogleDocs(S.gdocData || {}) : '')
                 + (S.dayTuOpen && typeof veHopDayTu === 'function' ? veHopDayTu(S.dayTuOpen) : '')
+                + (S.hopTenGiong ? veHopDoiTenGiong(S.hopTenGiong) : '')
                 + (S.nhanBanWizard && typeof veHopNhanBanGiong === 'function' ? veHopNhanBanGiong(S.nhanBanWizard) : '')
                 + (S.toast ? veBaoXuatXong(S.toast) : '');
 
@@ -2435,6 +2436,21 @@ function veLopNoi() {
         if (coPython()) {
           api('nhan_ban_giong', ten, fileDaChon, sTrim, eTrim, daNgonNgu, ngonNguGoc);
         }
+      };
+    }
+    return;
+  }
+
+  if (S.hopTenGiong) {
+    const dong = () => dat({ ...S, hopTenGiong: null });
+    const o = g('tenGiongMoi');
+    if (g('tenGiongHuy')) g('tenGiongHuy').onclick = dong;
+    if (g('tenGiongLuu')) g('tenGiongLuu').onclick = luuTenGiong;
+    if (o) {
+      o.oninput = () => { S.hopTenGiong.ten = o.value; };
+      o.onkeydown = (e) => {
+        if (e.key === 'Enter') luuTenGiong();
+        if (e.key === 'Escape') dong();
       };
     }
     return;
@@ -2763,7 +2779,7 @@ const LENH = {
     const moi = {
       ma: 'moi-' + Date.now(),
       ten: tenMoi,
-      giong: mauChon.giong,
+      giong: (GIONG.find((g) => g.macDinh) || { ma: mauChon.giong }).ma,
       chinh: { ...mauChon.chinh },
       phongCach: mauChon.phongCach,
       tep: ['']
@@ -3066,6 +3082,12 @@ document.addEventListener('click', async (e) => {
   }
   if (t('#nutXuat'))            return moHopXuat();
   if (t('#bDong'))              return dat({ ...S, toast: false });
+  if ((n = t('[data-baonut]'))) {
+    const bam = baoGiongBam[n.dataset.baonut];
+    dat({ ...S, toast: false });
+    if (bam) bam();
+    return;
+  }
   if (t('#bMoThuMuc'))          { if (coPython()) api('mo_thu_muc', hopXuat && hopXuat.thuMuc);
                                   return dat({ ...S, toast: false }); }
   if (t('#nutNghe')) {
@@ -3408,9 +3430,9 @@ document.addEventListener('click', async (e) => {
     return suaTuDien('xoa', tu);
   }
   if (t('[data-nhanbangiong]')) return nhanBanGiong();
-  if ((n = t('[data-xoagiong]'))) { e.stopPropagation();
-                                    return xoaGiongRieng(n.dataset.xoagiong,
-                                                         n.dataset.xoaten); }
+  if ((n = t('[data-menugiong]'))) return moMenuGiong(n);
+  if ((n = t('[data-viecgiong]'))) return chayViecGiong(n.dataset.viecgiong);
+  if (t('[data-dongmenugiong]'))   return dongMenuGiong();
   if (t('#btnHoanDoiLang')) {
     e.stopPropagation();
     const h = hoSoDangDung(S);
@@ -3675,8 +3697,12 @@ document.addEventListener('click', async (e) => {
     e.stopPropagation();
     const gId = n.dataset.giong;
     if (gId) {
+      for (const nhom of ['cuaToi', 'coSan']) {
+        ((duLieuGiong || {})[nhom] || []).forEach((g) => { g.dangDung = g.id === gId; });
+      }
       dat({ ...datGiong(S, gId), nhanBanWizard: null });
       dongBoGiongSangPython();
+      baoDoiGiong(gId);
     } else {
       dat({ ...S, nhanBanWizard: null });
     }
@@ -3702,9 +3728,9 @@ document.addEventListener('click', async (e) => {
       }
     }
     dat(datGiong(S, n.dataset.giong));
-    // doi_giong của Api cũ chỉ còn đổi cfg trong bộ nhớ; đường ghi ra
-    // cauhinh.ini và hoso.json đã bị khoa_du_lieu.py bịt lại.
+    // Giọng của hồ sơ lưu theo hồ sơ; dòng này báo cho máy đọc đổi theo.
     dongBoGiongSangPython();
+    if (S.man === 'giong') baoDoiGiong(n.dataset.giong);
     return;
   }
   if (t('#moChinh'))            return dat({ ...S, tune: !S.tune });
@@ -4383,6 +4409,18 @@ document.addEventListener('keydown', (e) => {
   }
   const c = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
+  if (S.menuGiong) {
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); return dongMenuGiong(); }
+    // Phím cách là phím tắt phát/dừng của cả cửa sổ; trong menu nó phải là bấm mục.
+    if (e.key === ' ') { e.preventDefault(); document.activeElement.click(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const muc = [...document.querySelectorAll('.giongkho__menu [data-viecgiong]')];
+      const i = muc.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+      if (muc.length) muc[(i + muc.length) % muc.length].focus();
+      return;
+    }
+  }
   if (e.key === 'Escape') return dat(dongHetMenu(S));
   if (c && k === 'h') { e.preventDefault(); return dat({ ...S, find: !S.find }); }
   if (c && k === 'b') { e.preventDefault(); return dat({ ...S, rail: !S.rail }); }
@@ -5368,7 +5406,7 @@ async function moManGiong() {
   // giọng riêng, lấy nhầm cfg là thẻ sáng ở giọng khác với cột phải đang ghi.
   duLieuGiong = await api('moi_thu_vien_giong', hoSoDangDung(S).giong);
   if (!duLieuGiong) { moBao('Chưa đọc được danh sách giọng.'); return; }
-  dat({ ...dongHetMenu(S), man: 'giong', giongLoc: 'tatca',
+  dat({ ...dongHetMenu(S), man: 'giong', menuGiong: null, giongLoc: 'tatca',
         giongGioi: 'Tất cả', giongTim: '' });
 }
 
@@ -5457,14 +5495,188 @@ datKhiNhanBanGiong(
     moBao(msg || 'Chưa nhân bản được giọng.');
   });
 
-async function xoaGiongRieng(ma, ten) {
-  if (!window.confirm(`Xoá giọng “${ten}” khỏi máy?\n\n`
-                      + 'Tệp mẫu đã thu cũng bị xoá, không lấy lại được.')) return;
+/* Thông báo góc của màn giọng: thêm được nút việc kế tiếp. `ms` = 0 là để
+   nguyên tới khi người dùng đóng — dùng cho lỗi. */
+let baoGiongBam = {};
+function moBaoGiong(tieuDe, chu, ms = 8000, nutThem = []) {
+  moBao(chu, tieuDe, ms);
+  baoGiongBam = Object.fromEntries(nutThem.map((b) => [b.ma, b.bam]));
+  if (nutThem.length) {
+    dat({ ...S, toast: { ...S.toast, nutThem: nutThem.map(({ ma, nhan }) => ({ ma, nhan })) } });
+  }
+}
+
+const tenGiongCua = (ma) => {
+  const g = GIONG.find((x) => x.ma === ma);
+  return g ? g.ten : ma;
+};
+
+/* Nói rõ việc vừa xong. Chỉ khi đang ở Thư viện giọng: ô chọn giọng của cột
+   phải đã đổi chữ ngay trước mắt, không cần báo thêm. */
+function baoDoiGiong(ma) {
+  moBaoGiong(`Đã đổi giọng cho hồ sơ ${hoSoDangDung(S).ten}`,
+    `Hồ sơ này giờ đọc bằng ${tenGiongCua(ma)}. Các tệp trong hồ sơ sẽ dùng giọng mới `
+    + 'ở lần nghe và lần xuất tiếp theo.', 8000,
+    [{ ma: 'vechinh', nhan: 'Quay lại màn hình chính', bam: () => LENH['Đóng giọng']() }]);
+}
+
+/* Giọng thay cho giọng sắp xoá, tính TRƯỚC khi hỏi để câu hỏi nói được đúng
+   hồ sơ sẽ chuyển về giọng nào. Giọng mặc định chỉ dùng khi nó đọc được ngôn
+   ngữ của hồ sơ đó. */
+function giongThayThe(h, ma) {
+  const nn = h.ngonNgu || 'vi';
+  const con = GIONG.filter((g) => g.ma !== ma);
+  const doc = (g) => g.daNgonNgu || g.ngonNgu === nn;
+  const macDinh = con.find((g) => g.macDinh && doc(g));
+  if (macDinh) return macDinh.ma;
+  const banXu = nn === 'vi' ? null : GIONG_BAN_XU_MAC_DINH[nn] || GIONG_BAN_XU_MAC_DINH[nn.split('-')[0]];
+  const sanCo = con.filter((g) => !g.rieng);
+  const chon = (banXu && sanCo.find((g) => g.ma === banXu[doanGioiTinhGiong(ma)]))
+    || sanCo.find((g) => g.ngonNgu === nn) || sanCo[0] || con[0];
+  return chon ? chon.ma : '';
+}
+
+function xoaGiongRieng(ma, ten) {
+  if (S.exporting) {
+    return moBaoGiong('Chưa xoá được', 'Máy đang xuất tệp âm thanh. Chờ xuất xong rồi hãy xoá giọng.', 0);
+  }
+  if (S.dangNhanBan) {
+    return moBaoGiong('Chưa xoá được', 'Máy đang tạo một giọng mới. Chờ tạo xong rồi hãy xoá giọng.', 0);
+  }
+  const dungToi = S.profiles.filter((h) => h.giong === ma);
+  moHopHoi(`Xoá ${ten} khỏi máy?`, [
+    'Giọng này và bản ghi mẫu của nó sẽ bị xoá hẳn khỏi máy, không lấy lại được.',
+    ...dungToi.map((h) => `Hồ sơ “${h.ten}” đang dùng giọng này, sẽ chuyển về ${tenGiongCua(giongThayThe(h, ma))}.`),
+    dungToi.length ? '' : 'Không hồ sơ nào đang dùng giọng này.',
+  ].filter(Boolean), [
+    { ma: 'xoa', nhan: 'Xoá giọng' },
+    { ma: 'huy', nhan: 'Quay lại', chinh: true },
+  ], (chon) => (chon === 'xoa' ? xoaGiongThat(ma, ten) : undefined));
+}
+
+async function xoaGiongThat(ma, ten) {
+  if (S.dangNgheThu === ma) dungNgheThu();
+  if (hoSoDangDung(S).giong === ma && S.view === 'dang_doc') dungPhat();
   const kq = await api('xoa_giong', ma);
-  if (!kq) { moBao('Chưa xoá được giọng này.'); return; }
-  duLieuGiong = await api('moi_thu_vien_giong', hoSoDangDung(S).giong);
+  if (!kq || kq.loi) {
+    return moBaoGiong('Chưa xoá được giọng',
+      `${(kq && kq.loi) || 'Máy chưa xoá được, hãy thử lại.'} Giọng “${ten}” vẫn còn nguyên.`, 0);
+  }
+  const doi = [];
+  /* Mã giọng riêng được cấp lại cho giọng nhân bản sau này, nên phải gỡ nó khỏi
+     mọi chỗ hồ sơ còn nhớ — để sót là giọng lạ tự nhảy vào hồ sơ. */
+  const ds = S.profiles.map((h) => {
+    const nho = Object.fromEntries(Object.entries(h.giongTheoNgonNgu || {}).filter(([, v]) => v !== ma));
+    if (h.giong !== ma) return { ...h, giongTheoNgonNgu: nho };
+    const thay = giongThayThe(h, ma);
+    doi.push([h.ten, tenGiongCua(thay)]);
+    return { ...h, giong: thay, giongTheoNgonNgu: nho };
+  });
+  dat({ ...S, profiles: ds });
+  await napLaiGiong();
+  moBaoGiong(`Đã xoá giọng ${ten}`, doi.length
+    ? doi.map(([hoSo, g]) => `Hồ sơ “${hoSo}” đã chuyển về ${g}.`).join('\n')
+    : 'Giọng và bản ghi mẫu đã được gỡ khỏi máy này.');
+}
+
+/* Danh sách giọng có HAI bản: GIONG cho cột phải, duLieuGiong cho thư viện.
+   Đổi một bên mà quên bên kia là hai chỗ ghi hai tên khác nhau. */
+async function napLaiGiong() {
+  datGiongThat(await api('moi_danh_sach_giong'));
+  const moi = await api('moi_thu_vien_giong', hoSoDangDung(S).giong);
+  if (moi) duLieuGiong = moi;
+  dongBoGiongSangPython();
   ve();
-  moBao(`Đã xoá giọng “${ten}”.`);
+}
+
+const timTheGiong = (ma) => duLieuGiong
+  && [...(duLieuGiong.cuaToi || []), ...(duLieuGiong.coSan || [])].find((g) => g.id === ma);
+
+/* Menu «⋯» của thẻ. Đặt bằng toạ độ của nút (position: fixed) vì nằm trong
+   vùng cuộn thì bị cắt cụt ở mép dưới. */
+function moMenuGiong(nut) {
+  const g = timTheGiong(nut.dataset.menugiong);
+  if (!g) return;
+  const r = nut.getBoundingClientRect();
+  const cao = (g.rieng ? 5 : 2) * 44 + 24;
+  const x = Math.max(8, Math.min(r.right - 310, window.innerWidth - 318));
+  const y = r.bottom + 4 + cao > window.innerHeight ? Math.max(8, r.top - cao - 4) : r.bottom + 4;
+  dat({ ...dongHetMenu(S), menuGiong: { id: g.id, x, y } });
+  const dau = document.querySelector('.giongkho__menu [data-viecgiong]');
+  if (dau) dau.focus();
+}
+
+function dongMenuGiong() {
+  const id = S.menuGiong && S.menuGiong.id;
+  dat({ ...S, menuGiong: null });
+  const nut = id && [...document.querySelectorAll('[data-menugiong]')].find((x) => x.dataset.menugiong === id);
+  if (nut) nut.focus();
+}
+
+const VIEC_GIONG = {
+  doiten: (g) => {
+    dat({ ...S, hopTenGiong: { id: g.id, ten: g.tenGoc || g.ten, loi: '' } });
+    const o = $('#tenGiongMoi');
+    if (o) { o.focus(); o.select(); }
+  },
+  saochep: async (g) => {
+    const kq = await api('moi_luu_ban_sao_mau', g.id);
+    if (kq && kq.huy) return;
+    if (!kq || kq.loi) {
+      moBaoGiong('Chưa lưu được bản sao', (kq && kq.loi) || 'Hãy thử lại.', 0);
+      return;
+    }
+    moBaoGiong('Đã lưu bản sao tệp mẫu', `${kq.ten}\nLưu tại: ${kq.thuMuc}`);
+  },
+  macdinh: async (g) => {
+    const bo = g.macDinh;
+    const kq = await api('moi_dat_giong_mac_dinh', bo ? '' : g.id);
+    if (!kq || kq.loi) {
+      moBaoGiong('Chưa đổi được giọng mặc định', (kq && kq.loi) || 'Hãy thử lại.', 0);
+      return;
+    }
+    await napLaiGiong();
+    moBaoGiong(bo ? 'Đã bỏ giọng mặc định' : 'Đã đặt giọng mặc định', bo
+      ? 'Hồ sơ tạo mới sẽ dùng giọng đi theo mẫu của hồ sơ đó.'
+      : `Hồ sơ tạo mới từ giờ sẽ đọc bằng ${g.ten}. Các hồ sơ đang có giữ nguyên giọng.`);
+  },
+  chitiet: (g) => {
+    const tt = layThongTinGiongChiTiet(g);
+    const ngay = String(g.ngayTao || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    moHopTin(g.tenGoc || g.ten, [
+      ['Loại giọng', g.rieng ? 'Giọng của tôi (nhân bản)' : 'Giọng có sẵn'],
+      ['Giới tính', gioiCua(g) || 'Chưa rõ'],
+      ...(g.vung ? [['Vùng miền', g.vung]] : []),
+      ['Phong cách', tt.phongCach],
+      ...(g.khuyenDung ? [['Hợp để đọc', g.khuyenDung]] : []),
+      ...(g.rieng ? [['Bản ghi mẫu', g.coMau ? 'Còn trên máy' : 'Không tìm thấy trên máy']] : []),
+      ...(ngay ? [['Ngày tạo', `${ngay[3]}/${ngay[2]}/${ngay[1]}`]] : []),
+      ...(typeof g.do_khop === 'number' ? [['Độ giống máy đo được', `${String(g.do_khop).replace('.', ',')}%`]] : []),
+    ]);
+  },
+  xoa: (g) => xoaGiongRieng(g.id, g.tenGoc || g.ten),
+};
+
+function chayViecGiong(viec) {
+  const g = S.menuGiong && timTheGiong(S.menuGiong.id);
+  dongMenuGiong();
+  if (g && VIEC_GIONG[viec]) VIEC_GIONG[viec](g);
+}
+
+async function luuTenGiong() {
+  const h = S.hopTenGiong;
+  const o = $('#tenGiongMoi');
+  const ten = (o ? o.value : h.ten).trim();
+  const kq = await api('moi_doi_ten_giong', h.id, ten);
+  if (!kq || kq.loi) {
+    dat({ ...S, hopTenGiong: { ...h, ten, loi: (kq && kq.loi) || 'Chưa lưu được tên mới. Hãy thử lại.' } });
+    const lai = $('#tenGiongMoi');
+    if (lai) lai.focus();
+    return;
+  }
+  dat({ ...S, hopTenGiong: null });
+  await napLaiGiong();
+  moBaoGiong('Đã đổi tên giọng', `Giọng này giờ tên là “${kq.ten}”.`);
 }
 
 /** Dán cờ "đang nghe thử" vào đúng thẻ, để nút đổi thành Dừng. */

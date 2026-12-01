@@ -195,6 +195,7 @@ function veManGiong(S, D) {
     <div class="giongkho__chan">
       <span>${esc(D.boNho || '')}</span>
     </div>
+    ${veMenuGiong(S, D)}
   </div>`;
 }
 
@@ -290,6 +291,31 @@ function layThongTinGiongChiTiet(g) {
   return { icon, tagGioiVung, phongCach, cls, tenChinh, dongChiTiet };
 }
 
+function tenHoSoDangMo(S) {
+  const h = S && S.profiles && S.profiles[S.profile];
+  return h ? h.ten : '';
+}
+
+/* Menu «⋯» của một thẻ. Vẽ MỘT lần cho cả màn chứ không vẽ trong từng thẻ. Xoá
+   nằm cuối, sau vạch ngăn, và còn phải qua hộp hỏi nữa. */
+function veMenuGiong(S, D) {
+  const m = S.menuGiong;
+  const g = m && [...(D.cuaToi || []), ...(D.coSan || [])].find((x) => x.id === m.id);
+  if (!g) return '';
+  const muc = [
+    ...(g.rieng ? [['doiten', 'Đổi tên giọng…'], ['saochep', 'Lưu bản sao tệp mẫu…']] : []),
+    ['macdinh', g.macDinh ? 'Bỏ chọn làm giọng mặc định' : 'Đặt làm giọng mặc định cho hồ sơ mới'],
+    ['chitiet', 'Xem chi tiết giọng'],
+  ];
+  return `<div class="giongkho__chan-menu" data-dongmenugiong="1"></div>
+    <div class="giongkho__menu" role="menu" aria-label="Tuỳ chọn cho giọng ${esc(g.ten)}"
+         style="left:${Math.round(m.x)}px;top:${Math.round(m.y)}px">
+      ${muc.map(([ma, nhan]) => `<button class="roi__muc giongkho__muc" role="menuitem" data-viecgiong="${ma}">${nhan}</button>`).join('')}
+      ${g.rieng ? `<div class="roi__ngan"></div>
+      <button class="roi__muc giongkho__muc giongkho__muc--xoa" role="menuitem" data-viecgiong="xoa">Xoá giọng này khỏi máy</button>` : ''}
+    </div>`;
+}
+
 function veTheGiong(g, S) {
   const dangNghe = !!(g.dangNgheThu || (S && S.dangNgheThu === g.id));
   const daNgu = !!g.daNgonNgu;
@@ -301,6 +327,7 @@ function veTheGiong(g, S) {
 
   const { icon, tagGioiVung, phongCach, cls, tenChinh, dongChiTiet } = layThongTinGiongChiTiet(g);
 
+  const tenHoSo = tenHoSoDangMo(S);
   let btnLabel = '';
   if (laTatCa) {
     btnLabel = '🌐 Đa ngữ (28) ▾';
@@ -321,10 +348,6 @@ function veTheGiong(g, S) {
         <span class="the-giong__phongcach-sub" title="${esc(phongCach)}">${esc(phongCach)}</span>
       </div>
       ${g.dangDung ? '<span class="the-giong__nhan">✓ Đang dùng</span>' : ''}
-      ${g.rieng ? `<button class="the-giong__xoa-top" data-xoagiong="${esc(g.id)}" data-xoaten="${esc(g.ten)}" title="Xoá giọng này khỏi máy">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-        <span>Xoá</span>
-      </button>` : ''}
     </div>
 
     <!-- Tầng 2: Tag Thể Loại & Nút Đa Ngôn Ngữ -->
@@ -383,8 +406,12 @@ function veTheGiong(g, S) {
       </button>
       ${g.dangDung
         ? '<span class="the-giong__dangdung">✓ Đang dùng</span>'
-        : `<button class="nut nut--acc the-giong__btn-chon" data-giong="${esc(g.id)}">Dùng giọng này</button>`}
+        : `<button class="nut nut--acc the-giong__btn-chon" data-giong="${esc(g.id)}"
+                   title="${esc(tenHoSo ? `Dùng giọng này cho hồ sơ “${tenHoSo}”` : 'Dùng giọng này cho hồ sơ đang mở')}">Dùng cho hồ sơ này</button>`}
+      <button class="nut nut--vien the-giong__btn-them" data-menugiong="${esc(g.id)}" aria-haspopup="menu"
+              title="Tuỳ chọn khác cho giọng này" aria-label="Tuỳ chọn khác cho giọng ${esc(g.ten)}">⋯</button>
     </div>
+    ${g.macDinh ? '<div class="the-giong__macdinh">Mặc định cho hồ sơ mới</div>' : ''}
   </div>`;
 }
 

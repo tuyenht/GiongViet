@@ -188,13 +188,34 @@ function veBaoXuatXong(d) {
   const nhe = !d.thoiLuong && !d.dungLuong;
   return `<div class="bao" id="baoXuat">
     <div class="bao__ten">${e(d.tieuDe || 'Đã xuất xong tệp âm thanh')}</div>
-    <div class="bao__noi">${nhe ? e(d.ten)
+    <div class="bao__noi">${nhe ? e(d.ten).replace(/\n/g, '<br>')
       : `${e(d.ten)} · ${e(d.thoiLuong)} · ${e(d.dungLuong)}<br>Lưu tại: ${e(d.thuMuc)}`}</div>
     <div class="bao__nut">
       ${nhe ? '' : '<button class="nut nut--vien" id="bMoThuMuc">Mở thư mục</button>'}
+      ${(d.nutThem || []).map((b) => `<button class="nut nut--vien bao__nut-them" data-baonut="${e(b.ma)}">${e(b.nhan)}</button>`).join('')}
       <button class="nut" id="bDong">Đóng</button>
     </div>
   </div>`;
+}
+
+/** Đổi tên hiển thị của một giọng riêng. */
+function veHopDoiTenGiong(d) {
+  return `<div class="man" id="manTenGiong"><div class="hop hop--hep" role="dialog" aria-label="Đổi tên giọng">
+    <div class="hop__dau"><div class="hop__ten">Đổi tên giọng</div></div>
+    <div class="hop__than">
+      <label class="the__nhan" for="tenGiongMoi">Tên giọng</label>
+      <input class="onhap nb-o" id="tenGiongMoi" value="${_e(d.ten)}" maxlength="80" spellcheck="false"
+             ${d.loi ? 'aria-invalid="true" aria-describedby="tenGiongLoi"' : ''}>
+      ${d.loi ? `<div class="nb-loi" id="tenGiongLoi" role="alert">${_e(d.loi)}</div>` : ''}
+      <div class="nb-goiy">Ghi thêm (Nam) hoặc (Nữ) vào tên thì bộ lọc giới tính nhận ra giọng này.
+        Hồ sơ đang dùng giọng vẫn giữ nguyên.</div>
+    </div>
+    <div class="hop__chan">
+      <span style="flex:1"></span>
+      <button class="nut nut--vien nb-nut" id="tenGiongHuy">Quay lại</button>
+      <button class="nut nut--acc nb-nut" id="tenGiongLuu">Lưu tên mới</button>
+    </div>
+  </div></div>`;
 }
 
 /** Hộp thoại mở tài liệu từ Google Docs (khớp 100% Claude Design). */
@@ -638,6 +659,6 @@ function veHopNhanBanGiong(d) {
 if (typeof module !== 'undefined') {
   module.exports = {
     DINH_DANG, CACH_TACH, THE_LOAI_GIONG_MAU, veHopXuat, veHopDangXuat, veHopXuatXong, veBaoXuatXong,
-    veHopTin, veHopGoogleDocs, veHopDayTu, veHopNhanBanGiong,
+    veHopTin, veHopGoogleDocs, veHopDayTu, veHopNhanBanGiong, veHopDoiTenGiong,
   };
 }

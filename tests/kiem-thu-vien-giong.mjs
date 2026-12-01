@@ -177,5 +177,142 @@ console.log('--- Lọc giới tính trên danh sách giọng thật ---');
   chay(`S = {...S, giongGioi: 'Tất cả', giongTim: ''}`);
 }
 
+
+/* ============================================================= giọng giả ngắn */
+const GIONG_PY = () => ({ giong: [
+  { id: 'Minh Đức', ten: 'Minh Đức (Nam)', ngon_ngu: 'vi', rieng: false },
+  { id: 'Trúc Ly', ten: 'Trúc Ly (Nữ)', ngon_ngu: 'vi', rieng: false },
+  { id: 'en-US-GuyNeural', ten: 'Guy', ngon_ngu: 'en', rieng: false },
+  { id: 'rieng_001', ten: 'Giọng bà nội', ngon_ngu: 'vi', rieng: true },
+], dangDung: '' });
+const THU_VIEN = (bo) => ({ ...KHO, cuaToi: KHO.cuaToi.filter((g) => g.id !== bo) });
+const ho = () => JSON.parse(chay('JSON.stringify(S.profiles)'));
+const toast = () => JSON.parse(chay('JSON.stringify(S.toast || null)'));
+
+async function dungCanh(api = {}) {
+  ctx.__daHoiTrinhDuyet = false;
+  batPython({ doi_giong: true, moi_dat_ngon_ngu: true, moi_dat_phong_cach: true,
+    moi_danh_sach_giong: GIONG_PY, moi_thu_vien_giong: () => THU_VIEN(''), ...api });
+  chay(`datGiongThat(${J(GIONG_PY())}); duLieuGiong = ${J(KHO)};
+    S = {...S, man: 'giong', toast: false, hopTin: null, menuGiong: null, hopTenGiong: null,
+      exporting: false, dangNhanBan: false, nhanBanWizard: null, dangNgheThu: '', view: 'san_sang',
+      profile: 0, profiles: S.profiles.slice(0, 3).map((h, i) => ({...h,
+        ten: ['Bản tin', 'Sách nói', 'Tiếng Anh'][i], ngonNgu: ['vi', 'vi', 'en'][i],
+        giong: ['rieng_001', 'Minh Đức', 'rieng_001'][i],
+        giongTheoNgonNgu: i === 1 ? { vi: 'Minh Đức', fr: 'rieng_001' } : { vi: 'rieng_001' } }))};
+    giongDaGui = 'rieng_001'; ve();`);
+  await nghi(); goi = [];
+}
+const nutLopNoi = (id) => {            // phần tử mà veLopNoi() gắn onclick vào
+  const n = nutGia(id); NUT['#' + id] = n;
+  ctx.__noi.querySelector = (s) => NUT[s] || null;
+  return n;
+};
+const chonTrongHop = async (ma) => {
+  const n = nutLopNoi('tin_' + ma); chay('veLopNoi()'); n.onclick(); await nghi();
+};
+
+console.log('--- Xoá giọng ---');
+{
+  await dungCanh({ xoa_giong: () => ({ thuVien: {} }) });
+  chay(`xoaGiongRieng('rieng_001', 'Giọng bà nội')`);
+  const chu = chuThuong(LOPNOI);
+  ok(!ctx.__daHoiTrinhDuyet, 'không dùng hộp hỏi của trình duyệt');
+  ok(/Xoá Giọng bà nội khỏi máy\?/.test(chu) && /không lấy lại được/.test(chu), 'hộp hỏi nói rõ hậu quả', chu);
+  ok(/“Bản tin”.*chuyển về Minh Đức/.test(chu) && /“Tiếng Anh”.*chuyển về Guy/.test(chu) && !/“Sách nói” đang/.test(chu),
+    'hộp hỏi kể đúng hồ sơ nào chuyển về giọng nào', chu);
+  ok(/nut--acc"\s+id="tin_huy"/.test(LOPNOI), 'nút an toàn là nút nổi bật');
+  await chonTrongHop('huy');
+  ok(daGoi('xoa_giong').length === 0, 'bấm Quay lại thì không xoá gì');
+
+  chay(`xoaGiongRieng('rieng_001', 'Giọng bà nội')`);
+  ctx.window.pywebview.api.moi_danh_sach_giong = () => Promise.resolve(
+    { giong: GIONG_PY().giong.filter((g) => g.id !== 'rieng_001') });
+  ctx.window.pywebview.api.moi_thu_vien_giong = () => Promise.resolve(THU_VIEN('rieng_001'));
+  await chonTrongHop('xoa');
+  ok(J(daGoi('xoa_giong')) === J([['xoa_giong', 'rieng_001']]), 'bấm Xoá giọng thì gọi xoá đúng mã');
+  const h = ho();
+  ok(h[0].giong === 'Minh Đức' && h[1].giong === 'Minh Đức' && h[2].giong === 'en-US-GuyNeural',
+    'mọi hồ sơ dùng giọng ấy chuyển sang giọng còn trên máy', h.map((x) => x.giong));
+  ok(!J(h).includes('rieng_001'), 'không chỗ nào trong hồ sơ còn nhớ mã đã xoá');
+  ok(!chay(`GIONG.some((g) => g.ma === 'rieng_001')`), 'ô chọn giọng không còn giọng đã xoá');
+  ok(daGoi('doi_giong').some((x) => x[1] === 'Minh Đức'), 'máy đọc được báo đổi giọng');
+  ok(/Đã xoá giọng/.test(toast().tieuDe) && /Bản tin.*Minh Đức/.test(toast().ten), 'báo kết quả', toast());
+
+  await dungCanh({ xoa_giong: () => ({ loi: 'Đang bận.' }) });
+  chay(`xoaGiongRieng('rieng_001', 'Giọng bà nội')`);
+  await chonTrongHop('xoa');
+  ok(ho()[0].giong === 'rieng_001' && /vẫn còn nguyên/.test(toast().ten), 'xoá hỏng: hồ sơ giữ nguyên và nói lỗi', toast());
+
+  for (const co of ['exporting', 'dangNhanBan']) {
+    await dungCanh({ xoa_giong: () => ({}) });
+    chay(`S = {...S, ${co}: true}; xoaGiongRieng('rieng_001', 'X')`);
+    ok(!chay('S.hopTin') && /Chờ/.test(toast().ten), `đang bận (${co}) thì không cho xoá và nói lý do`, toast());
+  }
+  await dungCanh();
+  chay(`GIONG.find((g) => g.ma === 'Trúc Ly').macDinh = true`);
+  ok(chay(`giongThayThe(S.profiles[0], 'rieng_001')`) === 'Trúc Ly', 'có giọng mặc định thì chuyển về giọng mặc định');
+  ok(chay(`giongThayThe(S.profiles[2], 'rieng_001')`) === 'en-US-GuyNeural', 'hồ sơ ngoại ngữ không bị chuyển về giọng không đọc được');
+}
+
+console.log('--- Menu «⋯» và đổi tên ---');
+{
+  await dungCanh({ moi_doi_ten_giong: (id, ten) => (ten === 'Trùng' ? { loi: 'Đã có giọng tên “Trùng”.' } : { thanhCong: true, ten }) });
+  ok(!/data-xoagiong/.test(HTML), 'thẻ không còn phơi nút Xoá');
+  const soThe = (HTML.match(/data-nghegiong=/g) || []).length;
+  ok((HTML.match(/data-menugiong=/g) || []).length === soThe && soThe > 20, 'thẻ nào cũng có nút «⋯»', soThe);
+  bam('[data-menugiong]', { menugiong: 'rieng_001' });
+  ok(['doiten', 'saochep', 'macdinh', 'chitiet', 'xoa'].every((v) => HTML.includes(`data-viecgiong="${v}"`)),
+    'giọng riêng có đủ năm việc');
+  bam('[data-dongmenugiong]');
+  ok(!/giongkho__menu"/.test(HTML), 'bấm ra ngoài thì menu đóng');
+  bam('[data-menugiong]', { menugiong: 'Minh Đức' });
+  ok(/data-viecgiong="macdinh"/.test(HTML) && !/data-viecgiong="(xoa|doiten|saochep)"/.test(HTML),
+    'giọng có sẵn không bày việc không làm được');
+  batSuKien.keydown.forEach((f) => f({ key: 'Escape', target: nutGia(), preventDefault() {}, stopPropagation() {} }));
+  ok(!chay('S.menuGiong'), 'phím Esc đóng menu');
+
+  bam('[data-menugiong]', { menugiong: 'rieng_001' });
+  bam('[data-viecgiong]', { viecgiong: 'chitiet' });
+  ok(/Giọng của tôi/.test(chuThuong(LOPNOI)), 'Xem chi tiết mở hộp thông tin', chuThuong(LOPNOI));
+  chay('dat({...S, hopTin: null})');
+
+  bam('[data-menugiong]', { menugiong: 'rieng_001' });
+  const o = nutLopNoi('tenGiongMoi');
+  bam('[data-viecgiong]', { viecgiong: 'doiten' });
+  ok(/value="Giọng bà nội"/.test(LOPNOI), 'hộp đổi tên mở sẵn tên cũ');
+  o.value = 'Trùng'; await chay('luuTenGiong()'); await nghi();
+  ok(/Đã có giọng tên/.test(LOPNOI) && /role="alert"/.test(LOPNOI), 'tên trùng thì báo ngay trong hộp, không đóng');
+  ok(/value="Trùng"/.test(LOPNOI), 'chữ vừa gõ còn nguyên');
+  o.value = 'Giọng mẹ'; await chay('luuTenGiong()'); await nghi();
+  ok(J(daGoi('moi_doi_ten_giong').pop()) === J(['moi_doi_ten_giong', 'rieng_001', 'Giọng mẹ'])
+    && !chay('S.hopTenGiong') && /Giọng mẹ/.test(toast().ten), 'đổi tên xong thì đóng hộp và báo');
+  delete NUT['#tenGiongMoi'];
+
+  await dungCanh({ moi_dat_giong_mac_dinh: () => ({ thanhCong: true }), moi_luu_ban_sao_mau: () => ({ huy: true }) });
+  await chay(`VIEC_GIONG.macdinh(timTheGiong('Minh Đức'))`); await nghi();
+  ok(J(daGoi('moi_dat_giong_mac_dinh')[0]) === J(['moi_dat_giong_mac_dinh', 'Minh Đức'])
+    && /mặc định/.test(toast().tieuDe), 'đặt giọng mặc định gọi đúng mã và báo');
+  chay('S = {...S, toast: false}');
+  await chay(`VIEC_GIONG.saochep(timTheGiong('rieng_001'))`);
+  ok(!toast(), 'huỷ hộp lưu tệp thì không báo lỗi');
+  chay(`GIONG.find((g) => g.ma === 'Trúc Ly').macDinh = true; LENH['Tạo hồ sơ mới']()`);
+  ok(ho().pop().giong === 'Trúc Ly', 'hồ sơ tạo mới nhận giọng mặc định', ho().pop().giong);
+}
+
+console.log('--- Chọn giọng cho hồ sơ ---');
+{
+  await dungCanh();
+  bam('[data-giong]', { giong: 'Trúc Ly' });
+  ok(ho()[0].giong === 'Trúc Ly' && daGoi('doi_giong').some((x) => x[1] === 'Trúc Ly'), 'hồ sơ và máy đọc đổi giọng');
+  ok(/Đã đổi giọng cho hồ sơ Bản tin/.test(toast().tieuDe) && /Trúc Ly/.test(toast().ten), 'báo rõ hồ sơ nào, giọng nào', toast());
+  ok(/Dùng cho hồ sơ này/.test(HTML), 'nút nói rõ là dùng cho hồ sơ');
+  bam('[data-baonut]', { baonut: 'vechinh' });
+  ok(chay('S.man') === 'chinh' && !toast(), 'nút trong thông báo đưa về màn chính');
+  bam('[data-giong]', { giong: 'Minh Đức' });
+  ok(!toast(), 'đổi giọng ở cột phải thì không hiện thông báo thừa', toast());
+  ok(/Một<br>Hai &lt;b&gt;/.test(chay(`veBaoXuatXong({ tieuDe: 'T', ten: 'Một\\nHai <b>' })`)), 'thông báo nhiều dòng xuống dòng, chữ vẫn được thoát');
+}
+
 console.log(`\n${lech ? 'ĐỎ' : 'XANH'} — ${dat} đạt, ${lech} lệch`);
 process.exit(lech ? 1 : 0);

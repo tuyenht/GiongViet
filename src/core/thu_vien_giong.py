@@ -157,6 +157,13 @@ def du_lieu(voices: list, dang_dung: str) -> dict:
             # Đọc cờ THẬT người dùng đã đặt, đừng gán cứng True/"all": gán cứng
             # là mọi giọng nhân bản đều bị dán nhãn "đa ngữ" dù người dùng vừa
             # tắt nó đi, và con số đếm ở màn Thư viện giọng phồng theo.
+            # Tên ĐẦY ĐỦ như người dùng đã đặt. `ten` ở trên đã bị gọt bớt phần
+            # mô tả trong ngoặc; ô Đổi tên mà lấy bản gọt là mất phần đó.
+            the["tenGoc"] = g.get("ten", v["ten"])
+            the["ngayTao"] = str(g.get("ngay_tao", ""))
+            # Phần trăm máy đo lúc tạo. Không đo được thì None, đừng bịa số.
+            the["do_khop"] = g.get("do_khop")
+            the["coMau"] = bool(g.get("file")) and Path(g["file"]).is_file()
             the["daNgonNgu"] = bool(g.get("da_ngon_ngu", False))
             the["ngonNgu"] = str(g.get("ngon_ngu", "vi"))
             tep = g.get("file", "")
