@@ -250,6 +250,10 @@
 .doan:hover { background: var(--sub-h); }
 /* Vạch dọc 3px nằm TRONG khối bo góc, dùng inset shadow chứ không border-left:
    border đẩy nội dung sang phải 3px, làm chữ nhích mỗi lần đổi đoạn chọn. */
+.doan--dong { box-shadow: inset 2px 0 0 var(--acc); }
+.doan__khoa { display: block; margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--txt2); }
+.doan__suamau { border: 0; background: transparent; color: var(--acc); font: inherit;
+                font-weight: 600; min-height: 44px; padding: 0 6px; }
 .doan.dang-chon { background: var(--sel); box-shadow: inset 3px 0 0 var(--acc); }
 .doan.dang-doc { background: var(--hl); box-shadow: inset 3px 0 0 var(--acc); }
 .doan.doc-xong .doan__chu, .doan.doc-xong .doan__so { color: var(--dis); }
@@ -453,7 +457,7 @@
 .chinh__gt { font-size: 12.5px; color: var(--txt3); font-variant-numeric: tabular-nums; }
 
 .chuy__cau { margin-top: 6px; font-size: 13px; color: var(--txt2); line-height: 1.5; }
-.chuy__dong { width: 100%; height: 31px; display: flex; align-items: center; gap: 9px;
+.chuy__dong { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 9px;
               padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
               text-align: left; transition: background .15s; }
 .chuy__dong:hover { background: var(--sub-h); }

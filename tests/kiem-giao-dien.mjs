@@ -1518,5 +1518,89 @@ console.log('\n[T] Kéo thả tệp vào cửa sổ');
   tatPython();
 }
 
+// ---------------------------------------------- đoạn do bảng tính sinh ra
+console.log('\n[U] Đoạn do bảng tính hay danh sách tên sinh ra thì không sửa được');
+{
+  chay("globalThis.__truocU = S");
+  const datBai = (loai) => {
+    chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k])');
+    chay("TAI_LIEU['ghep.txt'] = { doan: [{ kieu: 'body', chu: 'MO DAU' },"
+         + " { kieu: 'body', chu: 'CAU MOT', dong: true }, { kieu: 'body', chu: 'CAU HAI', dong: true },"
+         + " { kieu: 'body', chu: 'KET' }], chuY: { tomTat: '', loai: [] } }");
+    chay("dat({ ...S, man: 'chinh', view: 'san_sang', situation: 'binh_thuong', find: false, sel: 1, toast: false,"
+         + " profile: 0, tabsByProfile: { ...S.tabsByProfile, 0: ['ghep.txt'] },"
+         + " activeByProfile: { ...S.activeByProfile, 0: 0 },"
+         + ` loaiTep: { 'ghep.txt': '${loai}' } })`);
+  };
+  const bai = () => chay("TAI_LIEU['ghep.txt'].doan.map((d) => d.chu).join('|')");
+  const NGUYEN = 'MO DAU|CAU MOT|CAU HAI|KET';
+  datBai('vanban');
+  const goDuoc = (n) => /contenteditable="true"/.test(
+    chay(`veDoan(TAI_LIEU['ghep.txt'].doan[${n - 1}], ${n})`));
+  ok(goDuoc(1) && !goDuoc(2) && !goDuoc(3) && goDuoc(4), 'chỉ đoạn thường mới gõ vào được');
+  ok(co('Vạch xanh: từ bảng tính') && !co('không sửa trực tiếp'), 'hàng đầu chú thích vạch xanh');
+  chay('dat(chonDoan(S, 2))');
+  ok(co('Đoạn này do bảng tính sinh ra, không sửa trực tiếp ở đây.') && co('Sửa mẫu câu ›'),
+     'chọn đoạn ấy thì nói vì sao và chỉ chỗ sửa');
+  ok(chay("typeof LENH['Văn bản ghép (Live Data)…']") === 'function'
+     && co('data-lenh="Văn bản ghép (Live Data)…">Sửa mẫu câu'), 'nút Sửa mẫu câu nối vào lệnh có thật');
+  chay("luuSuaDoan(2, 'SUA LEN'); tachDoanTaiCho(2, 'CAU', 'MOT'); gopLenDoanTren(2); gopLenDoanTren(4)");
+  chay("chuDangGo({ textContent: 'GO DE', closest: () => ({ dataset: { doan: '3' } }) })");
+  ok(bai() === NGUYEN, 'gõ, tách, gộp đều không chạm được vào đoạn ấy', bai());
+  chay("chayTim('CAU'); thayThe('CAU', 'CHU', true)");
+  chay("thayThe('CAU', 'CHU', false)");
+  ok(bai() === NGUYEN, 'Thay tất cả và Thay một chỗ đều chừa ra', bai());
+  chay("xoaCacDoan([2, 3])");
+  ok(bai() === NGUYEN && /giữ nguyên/.test(chay('JSON.stringify(S.toast)')), 'xoá thì giữ nguyên và nói rõ', bai());
+  chay("xoaCacDoan([1, 2, 3, 4])");
+  ok(bai() === 'CAU MOT|CAU HAI', 'xoá cả bài thì chỉ mất đoạn thường', bai());
+
+  datBai('congduc');
+  ok(![1, 2, 3, 4].some(goDuoc), 'danh sách tên: không đoạn nào gõ vào được');
+  ok(co('Vạch xanh: từ danh sách tên') && co('sửa tệp danh sách rồi mở lại') && !co('Sửa mẫu câu ›'),
+     'danh sách tên: chỉ sang tệp gốc, không bày nút sửa mẫu');
+  chay("TAI_LIEU['ghep.txt'].doan.push({ kieu: 'blank', chu: '' }); xoaDongTrang()");
+  ok(chay("TAI_LIEU['ghep.txt'].doan.length") === 5, 'danh sách tên: dọn dòng trắng không đụng vào');
+  chay("dat(globalThis.__truocU)");
+}
+
+// ------------------------------------------------- mọi phím tắt ghi trong menu
+console.log('\n[V] Phím nào menu ghi ra thì bấm phải ăn');
+{
+  chay('globalThis.__truocV = S');
+  const muc = chay('JSON.stringify(MENUS.flatMap((m) => m[1]).filter((x) => x[1] && !x[2]))');
+  const phim = JSON.parse(muc).filter(([, p]) => p !== 'Alt+F4');   // Windows tự lo
+  ok(phim.length >= 15, `đọc được các phím trong menu (${phim.length})`);
+  const suKien = (p) => {
+    const x = p.replace('…3', '').split('+').filter(Boolean);
+    const chinh = p.endsWith('++') ? '+' : x.pop();
+    return { key: chinh.length === 1 ? chinh.toLowerCase() : chinh,
+             ctrlKey: x.includes('Ctrl'), shiftKey: x.includes('Shift'), altKey: x.includes('Alt') };
+  };
+  batPython();
+  for (const [ten, p] of phim) {
+    chay("dat({ ...globalThis.__truocV, man: 'chinh', hopTin: null, exportOpen: false, menu: -1 })");
+    let chan = false;
+    ctx.document.activeElement = { tagName: 'DIV' };
+    await batSuKien.keydown({ ...suKien(p), preventDefault: () => { chan = true; } });
+    ok(chan, `${p} — ${ten}`);
+  }
+  tatPython();
+  chay('dungPhat()');
+  chay('dat(globalThis.__truocV)');
+}
+
+/* Phím [ và ] đổi Tốc độ của hồ sơ, đúng con số thanh trượt đang dùng. */
+{
+  chay("dat(datChinh(S, 'tocDo', 10))");
+  ctx.document.activeElement = { tagName: 'DIV' };
+  batSuKien.keydown({ key: ']', preventDefault() {} });
+  ok(chay('hoSoDangDung(S).chinh.tocDo') === 15, 'phím ] tăng tốc độ 5%');
+  batSuKien.keydown({ key: '[', preventDefault() {} });
+  batSuKien.keydown({ key: '[', preventDefault() {} });
+  ok(chay('hoSoDangDung(S).chinh.tocDo') === 5, 'phím [ giảm tốc độ 5%');
+  chay("dat({ ...datChinh(S, 'tocDo', 0), toast: false })");
+}
+
 console.log(`\n${loi === 0 ? 'XANH — khớp hết' : `ĐỎ — ${loi} chỗ lệch`}`);
 process.exit(loi ? 1 : 0);

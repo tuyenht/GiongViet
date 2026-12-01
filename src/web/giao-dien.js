@@ -588,7 +588,9 @@ function veVungDoc() {
       <span class="doc__thongke">${esc(thongKe(doan))}</span>
       <!-- Gợi ý phải tả đúng thao tác hiện có. Câu cũ bảo "bấm số đoạn" trong
            khi số đã thôi làm nút là chỉ đường sai, còn hại hơn không ghi gì. -->
-      <span class="doc__goiy">Bấm vào chữ để sửa như Notepad · nút ▶ bên phải để nghe riêng đoạn</span>
+      <span class="doc__goiy">${doan.some((_, i) => laDoanDong(i + 1))
+        ? `Vạch xanh: ${loaiTepDangXem() === 'congduc' ? 'từ danh sách tên' : 'từ bảng tính'} · nút ▶ bên phải để nghe riêng đoạn`
+        : 'Bấm vào chữ để sửa như Notepad · nút ▶ bên phải để nghe riêng đoạn'}</span>
     </div>
     <div class="doc__cuon" id="cuon">
       ${doan.map((d, i) => veDoan(d, i + 1)).join('')}
@@ -598,8 +600,25 @@ function veVungDoc() {
   </div>`;
 }
 
+/* Đoạn do bảng tính hay danh sách tên sinh ra: sửa tay ở đây là sửa mất công,
+   lần lấy dữ liệu sau (hoặc lúc đọc) máy dựng lại từ nguồn và chữ sửa biến mất. */
+function laDoanDong(n) {
+  if (loaiTepDangXem() === 'congduc') return true;
+  const d = doanDangXem(S, TAI_LIEU)[n - 1];
+  return !!(d && d.dong);
+}
+
+function veLoiDoanDong() {
+  return `<span class="doan__khoa">${loaiTepDangXem() === 'congduc'
+    ? 'Dòng này lấy từ danh sách tên, không sửa trực tiếp ở đây. Muốn đổi thì sửa tệp danh sách rồi mở lại.'
+    : `Đoạn này do bảng tính sinh ra, không sửa trực tiếp ở đây.
+       <button class="doan__suamau" data-lenh="Văn bản ghép (Live Data)…">Sửa mẫu câu ›</button>`}</span>`;
+}
+
 function veDoan(d, n) {
   const cls = ['doan'];
+  const dong = laDoanDong(n);
+  if (dong) cls.push('doan--dong');
   if (d.kieu === 'head') cls.push('doan--tieude');
   if (d.kieu === 'blank') cls.push('doan--trong');
   if (S.view === 'dang_doc' && n === S.pos) cls.push('dang-doc');
@@ -631,7 +650,7 @@ function veDoan(d, n) {
      viết lại 60 lần một giây là hai bên giẫm chân nhau.
 
      plaintext-only để dán từ web vào không kéo theo cả đống thẻ HTML. */
-  const suaDuoc = S.view !== 'dang_doc' && d.kieu !== 'blank';
+  const suaDuoc = S.view !== 'dang_doc' && d.kieu !== 'blank' && !dong;
 
   let chuHien = esc(d.chu);
   if (S.man === 'soat' && duLieuSoat && duLieuSoat.chuY && (duLieuSoat.chuY.vanDe || []).length) {
@@ -656,7 +675,7 @@ function veDoan(d, n) {
       `${the ? `<span class="doan__the" contenteditable="false" data-gothe="${n}"
              title="Bấm để gỡ thẻ cảm xúc">${esc(the)}</span>` : ''}<span
           class="doan__chu"${suaDuoc ? ' contenteditable="true" spellcheck="false"' : ''}
-         >${chuHien}</span>`}</span>${
+         >${chuHien}</span>${dong && n === S.sel ? veLoiDoanDong() : ''}`}</span>${
     coPlay ? `
     <button class="doan__play${viKhoa ? ' la-khoa' : ''}" data-nghe="${n}"
             title="${esc(viKhoa
@@ -769,6 +788,77 @@ function doanGioiTinhGiong(giongMa) {
 
 // ---------------------------------------------------------------- cột phải
 
+function veChuY(chuY) {
+  const cau = !doanDangXem(S, TAI_LIEU).length ? 'Chưa có văn bản để soát.'
+    : chuY.tomTat || 'Bấm Soát văn bản để xem những chỗ máy dễ đọc sai.';
+  return `<div class="chuy__cau">${esc(cau)}</div>
+      <div style="margin-top:8px">
+        ${chuY.loai.map((l, i) => `<button class="chuy__dong" data-chuy="${i}"
+                title="${esc(l.viDu || `Tới đoạn ${l.doan[0]}`)}">
+          <span class="cham${l.nang ? ' cham--err' : ''}"></span>
+          <span class="chuy__ten">${esc(l.ten)}</span>
+          <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
+      </div>`;
+}
+
+/* Số liệu thẻ Cần chú ý TÍNH TỪ VĂN BẢN ĐANG XEM, cùng bộ soát với màn Soát văn
+   bản. Tính trên bản chép gửi kèm, không đụng bài máy đọc đang giữ, nên chạy
+   được cả lúc đang đọc. */
+const CHO_CHU_Y_MS = 700;
+let henGioChuY = 0;
+let soPhienChuY = 0;
+let chuYTheo = { doan: null, man: '' };
+
+function henChuY() {
+  soPhienChuY += 1;
+  clearTimeout(henGioChuY);
+  henGioChuY = setTimeout(tinhChuY, CHO_CHU_Y_MS);
+}
+
+/* Gắn vào dat(): đổi tệp, đổi đoạn, hay quay về từ màn khác (có thể vừa dạy từ
+   mới) thì tính lại; những lần vẽ khác thì thôi. */
+function soatLaiNeuDoi() {
+  const doan = doanDangXem(S, TAI_LIEU);
+  if (chuYTheo.doan === doan && chuYTheo.man === S.man) return;
+  chuYTheo = { doan, man: S.man };
+  if (doan.length && S.man === 'chinh' && coPython()) henChuY();
+}
+
+function gomChuY(kq) {
+  const ten = { viettat: 'Chữ viết tắt chưa dạy máy đọc', kytu: 'Ký tự máy không đọc được' };
+  const loai = [];
+  (kq.vanDe || []).forEach((v) => {
+    let l = loai.find((x) => x.ma === v.loai);
+    if (!l) {
+      l = { ma: v.loai, ten: ten[v.loai] || v.tieuDe, nang: v.muc === 'nang', dem: 0, doan: [],
+            viDu: `Đoạn ${v.doan}: ${v.tieuDe}` };
+      loai.push(l);
+    }
+    l.dem += 1;
+    l.doan.push(v.doan);
+  });
+  const tong = (kq.vanDe || []).length;
+  return { loai, tomTat: !tong ? 'Không thấy chỗ nào máy dễ đọc sai.'
+    : `${tong} chỗ cần chú ý, ${kq.nang
+      ? `trong đó ${kq.nang} lỗi nên sửa trước khi xuất.` : 'không có lỗi nào bắt buộc sửa.'}` };
+}
+
+async function tinhChuY() {
+  const ten = tenTepDangXem(S);
+  const t = TAI_LIEU[ten];
+  // Danh sách tên: câu máy đọc dựng từ mẫu, soi chữ trên màn hình là soi nhầm thứ.
+  if (!t || !t.doan.length || !coPython() || loaiTepDangXem() === 'congduc') return;
+  const phien = soPhienChuY;
+  let kq = null;
+  try { kq = await api('moi_chu_y', t.doan.map((d) => ({ chu: d.chu }))); } catch (e) { return; }
+  // Trong lúc chờ mà văn bản đổi thì kết quả này nói về bản cũ, bỏ.
+  if (!kq || phien !== soPhienChuY || TAI_LIEU[ten] !== t) return;
+  t.chuY = gomChuY(kq);
+  // Chỉ thay ruột thẻ, KHÔNG vẽ lại cả trang: người dùng có thể đang gõ.
+  const o = tenTepDangXem(S) === ten && $('#chuY');
+  if (o) o.innerHTML = veChuY(t.chuY);
+}
+
 function veCotPhai() {
   const h = hoSoDangDung(S);
   const tgtLang = h.ngonNgu || 'vi';
@@ -857,13 +947,7 @@ function veCotPhai() {
     </div>
     ${!chuY ? '' : `<div class="the"><div class="the__phan">
       <div class="the__nhan">Cần chú ý</div>
-      <div class="chuy__cau">${esc(chuY.tomTat)}</div>
-      <div style="margin-top:8px">
-        ${chuY.loai.map((l, i) => `<button class="chuy__dong" data-chuy="${i}">
-          <span class="cham${l.nang ? ' cham--err' : ''}"></span>
-          <span class="chuy__ten">${esc(l.ten)}</span>
-          <span class="chuy__dem${l.nang ? ' nang' : ''}">${l.dem}</span></button>`).join('')}
-      </div>
+      <div id="chuY">${veChuY(chuY)}</div>
       <div class="chuy__chan">
         <button class="nut nut--vien" data-lenh="Soát văn bản"
                 title="Mở màn hình soát văn bản">Soát văn bản</button>
@@ -1656,7 +1740,7 @@ function guiChinhAm() {
   }
 }
 
-const dat = (moi) => { S = moi; ve(); henLuuHoSo(); guiChinhAm(); };
+const dat = (moi) => { S = moi; ve(); henLuuHoSo(); guiChinhAm(); soatLaiNeuDoi(); };
 
 // ---------------------------------------------------------------- nhịp đọc
 
@@ -2263,7 +2347,7 @@ function thayThe(tim, thay, tatCa) {
      (người dùng vừa gõ thêm), nên phải soi lại chữ tại đúng vị trí ấy trước. */
   const dangDung = ketQuaTim[timThu];
   const chuO = (dangDung && t.doan[dangDung.doan - 1] && t.doan[dangDung.doan - 1].chu) || '';
-  const dungChoCu = !tatCa && !!chuO
+  const dungChoCu = !tatCa && !!chuO && !laDoanDong(dangDung.doan)
     && chuO.slice(dangDung.viTri, dangDung.viTri + q.length).toLowerCase() === q.toLowerCase();
   let choThay = 0;
   if (dungChoCu) {
@@ -2273,6 +2357,7 @@ function thayThe(tim, thay, tatCa) {
   }
   const batDau = tatCa ? 0 : Math.max(0, ((dangDung || {}).doan || 1) - 1);
   for (let i = batDau; i < t.doan.length && (tatCa || !dem); i++) {
+    if (laDoanDong(i + 1)) continue;
     const truoc = t.doan[i].chu;
     let trongDoan = 0;
     const sau = truoc.replace(re, (cu, viTri) => {
@@ -2290,6 +2375,7 @@ function thayThe(tim, thay, tatCa) {
     const cu = S.situation === 'am_thanh_cu' && doanDaSua.ten === ten ? doanDaSua.ds : [];
     const daDoi = new Set(doiMoi.map((x) => x.n));
     danhDauSua();
+    henChuY();
     dungPhat();
     // Sửa văn bản xong thì bản âm thanh đã nghe là bản cũ — đúng tình huống 5.
     doanDaSua = { ten, ds: cu.filter((x) => !daDoi.has(x.n)).concat(doiMoi) };
@@ -3930,7 +4016,10 @@ document.addEventListener('click', async (e) => {
   }
   if ((n = t('[data-chuy]')))   {
     const c = chuYDangXem(S, TAI_LIEU);
-    return dat(chonDoan(S, c.loai[+n.dataset.chuy].doan[0]));
+    const soDoan = c.loai[+n.dataset.chuy].doan[0];
+    dat(chonDoan(S, soDoan));
+    if (nodeDoan[soDoan - 1]) cuonToiDoanHienTai(nodeDoan[soDoan - 1]);
+    return;
   }
   if ((n = t('[data-truot]')))  {
     const r = n.getBoundingClientRect();
@@ -4618,8 +4707,8 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     const h = hoSoDangDung(S);
     const buoc = e.key === ']' ? 5 : -5;
-    const tocDoMoi = Math.max(-50, Math.min(100, (h.tocDo || 0) + buoc));
-    datThongSo('tocDo', tocDoMoi);
+    const tocDoMoi = Math.max(-50, Math.min(100, ((h.chinh || {}).tocDo || 0) + buoc));
+    dat(datChinh(S, 'tocDo', tocDoMoi));
     moBao(`Tốc độ đọc: ${tocDoMoi >= 0 ? '+' : ''}${tocDoMoi}%`, 'Tốc độ giọng đọc');
     return;
   }
@@ -4798,11 +4887,12 @@ function chuDangGo(nut) {
   const n = +((nut.closest('[data-doan]') || {}).dataset || {}).doan;
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
-  if (!n || !t || !t.doan[n - 1]) return;
+  if (!n || !t || !t.doan[n - 1] || laDoanDong(n)) return;
   t.doan[n - 1] = { ...t.doan[n - 1], chu: nut.textContent };
   // Buộc lần Nghe kế gửi lại bài: sửa mà không đổi độ dài thì dấu vân y nguyên.
   vanTayDaGui = '';
   danhDauSua();
+  henChuY();
   henLuuHoSo();
 
   // Đo đếm ký tự, số từ và thời lượng đọc live 100% không gián đoạn
@@ -4939,6 +5029,7 @@ function gopLenDoanTren(n) {
     if (t.doan[i - 1] && t.doan[i - 1].kieu !== 'blank') { tren = i; break; }
   }
   if (!tren) return false;
+  if (laDoanDong(n) || laDoanDong(tren)) return false;
 
   ghiLichSu(ten, t.doan);
   const noi = String(t.doan[tren - 1].chu || '');
@@ -4962,7 +5053,7 @@ function gopLenDoanTren(n) {
 function tachDoanTaiCho(n, phanTren, phanDuoi) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
-  if (!t || !t.doan[n - 1]) return false;
+  if (!t || !t.doan[n - 1] || laDoanDong(n)) return false;
 
   ghiLichSu(ten, t.doan);
   const goc = t.doan[n - 1];
@@ -4997,6 +5088,12 @@ function xoaCacDoan(ds) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   if (!t || !ds.length) return;
+  if (ds.some((n) => laDoanDong(n))) {
+    ds = ds.filter((n) => !laDoanDong(n));
+    moBao('Những đoạn có vạch xanh lấy từ bảng tính hoặc danh sách tên nên được giữ nguyên.',
+          'Không xoá được ở đây');
+    if (!ds.length) return;
+  }
   ghiLichSu(ten, t.doan);
   const bo = new Set(ds);
   const moi = t.doan.filter((_, i) => !bo.has(i + 1));
@@ -5022,7 +5119,7 @@ function luuSuaDoan(n, chuMoi) {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   const cu = t && t.doan;
-  if (!cu || !cu[n - 1]) return;
+  if (!cu || !cu[n - 1] || laDoanDong(n)) return;
 
   const chuMoiStr = String(chuMoi != null ? chuMoi : '');
 
@@ -5098,6 +5195,10 @@ function xoaDongTrang() {
   const ten = tenTepDangXem(S);
   const t = TAI_LIEU[ten];
   if (!t || !t.doan) return;
+  if (loaiTepDangXem() === 'congduc') {
+    moBao('Danh sách tên lấy từ tệp gốc. Muốn bỏ dòng nào thì sửa tệp ấy rồi mở lại.', 'Dọn dẹp văn bản');
+    return;
+  }
   const cu = t.doan;
   const moi = cu.filter((d) => d && d.kieu !== 'blank' && String(d.chu || '').trim() !== '');
   if (!moi.length) moi.push({ kieu: 'body', chu: '' });

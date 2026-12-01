@@ -776,5 +776,49 @@ console.log('\n--- Y. Ba thanh chỉnh gửi ĐÚNG GIÁ TRỊ sang Python ---')
   chay("dat(datChinh(S, 'tocDo', 0))");
 }
 
+console.log('\n--- Thẻ Cần chú ý: số liệu tính từ văn bản đang xem ---');
+{
+  const VAN_DE = [
+    { loai: 'viettat', muc: 'nang', doan: 2, tu: 'XKLĐ', tieuDe: 'Chưa dạy máy đọc “XKLĐ”' },
+    { loai: 'kytu', muc: 'nhe', doan: 1, tieuDe: 'Có ký tự máy không đọc được' },
+    { loai: 'viettat', muc: 'nang', doan: 3, tu: 'TĐC', tieuDe: 'Chưa dạy máy đọc “TĐC”' },
+  ];
+  ketQuaGia.moi_chu_y = { vanDe: VAN_DE, nang: 2, nhe: 1 };
+  const xa = () => new Promise((r) => setTimeout(r, 0));
+  chay("TAI_LIEU[tenTepDangXem(S)].doan = [{ kieu: 'body', chu: 'một' }, { kieu: 'body', chu: 'hai' },"
+       + " { kieu: 'body', chu: 'ba' }]; TAI_LIEU[tenTepDangXem(S)].chuY = { tomTat: '', loai: [] }");
+  ok(chay('veCotPhai()').includes('Bấm Soát văn bản để xem'), 'chưa tính xong thì không để thẻ trống câm');
+  goiSangPython.length = 0;
+  chay('dat({ ...S })');
+  xaHenGio(); await xa(); await xa();
+  ok(goiSangPython.some((g) => g[0] === 'moi_chu_y' && g[1].length === 3 && g[1][0].chu === 'một'),
+     'đổi văn bản thì tự soát đúng văn bản ấy');
+  const the = chay('veCotPhai()');
+  ok(the.includes('3 chỗ cần chú ý, trong đó 2 lỗi nên sửa trước khi xuất.'), 'câu dẫn đếm thật');
+  ok(/Chữ viết tắt chưa dạy máy đọc<\/span>\s*<span class="chuy__dem nang">2</.test(the)
+     && /Ký tự máy không đọc được<\/span>\s*<span class="chuy__dem">1</.test(the),
+     'gom theo nhóm, nhóm nặng có màu riêng');
+  ok(the.includes('title="Đoạn 2: Chưa dạy máy đọc'), 'di chuột thì thấy ví dụ cụ thể');
+  goiSangPython.length = 0;
+  chay('dat({ ...S, sel: 2 })'); xaHenGio(); await xa();
+  ok(!goiSangPython.some((g) => g[0] === 'moi_chu_y'), 'vẽ lại mà văn bản không đổi thì không soát lại');
+
+  ketQuaGia.moi_chu_y = { vanDe: [], nang: 0, nhe: 0 };
+  chay("chuDangGo({ textContent: 'một sửa', closest: () => ({ dataset: { doan: '1' } }) })");
+  xaHenGio();                       // đã hỏi Python, chưa có câu trả lời
+  chay("chuDangGo({ textContent: 'một sửa nữa', closest: () => ({ dataset: { doan: '1' } }) })");
+  await xa(); await xa();
+  ok(chay('veCotPhai()').includes('3 chỗ cần chú ý'), 'câu trả lời về bản chữ cũ thì bỏ');
+  xaHenGio(); await xa(); await xa();
+  ok(chay('veCotPhai()').includes('Không thấy chỗ nào máy dễ đọc sai.'), 'gõ xong thì thẻ theo kịp');
+
+  chay("dat({ ...S, loaiTep: { ...S.loaiTep, [tenTepDangXem(S)]: 'congduc' } }); henChuY()");
+  goiSangPython.length = 0;
+  xaHenGio(); await xa();
+  ok(!goiSangPython.some((g) => g[0] === 'moi_chu_y'), 'danh sách tên: không soi nhầm chữ trên màn hình');
+  chay("dat({ ...S, loaiTep: { ...S.loaiTep, [tenTepDangXem(S)]: 'vanban' } })");
+  delete ketQuaGia.moi_chu_y;
+}
+
 console.log(`\n${loi === 0 ? 'XANH — khớp hết' : `ĐỎ — ${loi} chỗ lệch`}`);
 process.exit(loi ? 1 : 0);

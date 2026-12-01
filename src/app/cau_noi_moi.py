@@ -1579,6 +1579,14 @@ class ApiMoi(Api):
         return soat_moi.du_lieu(self._doan, self._playlist, self._doan_cua_mau,
                                 self._tudien, self._cfg)
 
+    def moi_chu_y(self, doan):
+        """Chỗ cần chú ý của văn bản ĐƯỢC ĐƯA VÀO, cho thẻ ở cột phải.
+
+        Không đọc cũng không đổi bài máy đọc đang giữ, nên gọi lúc nào cũng
+        được, kể cả giữa lúc đang phát.
+        """
+        return soat_moi.chu_y(doan, self._tudien)
+
     def moi_dat_quy_tac(self, khoa, bat):
         """Bật/tắt một quy tắc chuẩn hoá.
 
