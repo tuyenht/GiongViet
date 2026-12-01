@@ -1238,7 +1238,7 @@ function ve() {
      khi dang o man nay - nguoi dung cuon xuong giua bang khop cot, 5 phut sau
      man hinh tu nhay ve dau ma khong ai dong vao. */
   const KHUNG_CUON = ['#cuon', '.trai__ds', '.phai', '.roi--giong',
-                      '.soat__bang', '.caidat', '.giongkho__than', '.tin',
+                      '.soat__bang', '.caidat', '.caidat__mucluc', '.giongkho__than', '.tin',
                       '.vanbanghep__than', '.vanbanghep__preview-than',
                       '.vanbanghep__khoi-chu'];
   /* querySelectorAll chu khong phai $(): .vanbanghep__khoi-chu co BON o
@@ -2494,11 +2494,22 @@ function veLopNoi() {
         try {
           if (coPython()) {
             const kq = await api('them_tu', tu, doc);
-            if (kq) {
-              await guiDoanSangPython(true);
+            if (kq && kq.loi) {
+              moBao(kq.loi, 'Chưa lưu được', 0);
+              btnLuu.disabled = false;
+              btnLuu.textContent = 'Lưu vào từ điển';
+            } else if (kq) {
+              /* Python vừa tự dựng lại bài đang mở theo từ điển mới và GIỮ chỗ
+                 đang đọc. Ép gửi lại cả bài ở đây là kéo họ về đoạn 1; chỉ gửi
+                 khi Python chưa giữ đúng bài này. */
+              const guiLai = vanTayTaiLieu() !== vanTayDaGui;
+              await guiDoanSangPython();
               duLieuSoat = await api('moi_soat');
               dat({ ...S, dayTuOpen: null });
-              moBao(`Đã dạy máy đọc “${tu}” thành “${doc}”.`, 'Từ điển phát âm');
+              // Phải gửi lại cả bài thì không còn chỗ dở để mà "đọc tiếp".
+              moBao(`Đã dạy máy đọc “${tu}” thành “${doc}”.${
+                loiDaDungDoc(guiLai && kq.docDaDung ? { docDaDung: 'dung' } : kq)}`,
+                    'Từ điển phát âm');
             } else {
               moBao('Chưa thêm được vào từ điển.');
               btnLuu.disabled = false;
@@ -2821,7 +2832,7 @@ const LENH = {
   'Thoát': () => hoiTruocKhiThoat(() => { if (coPython()) api('thoat'); }),
   'Đóng cài đặt': () => dat({ ...dongHetMenu(S), man: 'chinh' }),
   'Đóng từ điển': () => { dungNgheThu(); dat({ ...dongHetMenu(S), man: 'chinh',
-                                               tuDienSua: null }); },
+                                               tuDienSua: null, tuDienNhap: null }); },
   'Văn bản ghép': () => { napDuLieuVBGTuDong(); dat({ ...dongHetMenu(S), man: 'vanbanghep' }); },
   'Văn bản ghép (Live Data)…': () => { napDuLieuVBGTuDong(); dat({ ...dongHetMenu(S), man: 'vanbanghep' }); },
   'Đóng văn bản ghép': () => dat({ ...dongHetMenu(S), man: 'chinh' }),
@@ -2868,6 +2879,7 @@ const LENH = {
   },
   'Cỡ chữ lớn hơn': () => doiCoChu(+10),
   'Cỡ chữ nhỏ hơn': () => doiCoChu(-10),
+  'Cỡ chữ gốc': () => dat({ ...dongHetMenu(S), zoom: 100 }),
   'Hướng dẫn nhanh': () => moHopTin('Hướng dẫn nhanh', [
     'Mở một tệp văn bản, hoặc dán chữ vào bằng Ctrl+V.',
     'Chọn giọng ở cột bên trái. Bấm Nghe toàn bộ để nghe thử cả bài.',
@@ -3006,6 +3018,7 @@ document.addEventListener('click', async (e) => {
   if ((n = t('[data-canhbao]'))) { const f = LENH_CANH_BAO[n.dataset.canhbao];
                                    return f ? f() : undefined; }
   if ((n = t('[data-menu]')))   return dat(moMenu(S, +n.dataset.menu));
+  if (t('[data-tudienthem]'))   return moManTuDien(true);
   if ((n = t('[data-lenh]')))   { const f = LENH[n.dataset.lenh];
                                   return f ? f() : dat(dongHetMenu(S)); }
   /* Ba nhánh cây tệp hỏi TRƯỚC [data-hoso]. Hàng tệp nằm ngoài thẻ .hoso nên
@@ -3412,28 +3425,41 @@ document.addEventListener('click', async (e) => {
   // ở đây không kẹp nữa - hai nơi cùng giữ một phạm vi là có ngày lệch.
   if ((n = t('[data-cdso]'))) return datCaiDat(n.dataset.cdso, +n.dataset.cdgt);
   if (t('[data-cdthumuc]'))     return doiThuMucXuat();
-  if (t('[data-tudienmoi]'))    return dat({ ...S, tuDienSua: { tuCu: '', tu: '', doc: '' } });
-  if (t('[data-tudienhuy]'))    return dat({ ...S, tuDienSua: null });
+  if (t('[data-cddatlai]'))     return hoiDatLaiCaiDat();
+  if ((n = t('[data-cdnhom]'))) {
+    const muc = $('#cdnhom_' + n.dataset.cdnhom);
+    if (muc && muc.scrollIntoView) muc.scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (t('[data-tudienmoi]'))    return moFormTuDien({ tuCu: '', tu: '', doc: '' });
+  if (t('[data-tudienhuy]'))    { dungNgheThu(); return dat({ ...S, tuDienSua: null }); }
+  if ((n = t('[data-tudiennghetu]'))) return ngheThuCachDoc(n.dataset.tudiendoc,
+                                                            n.dataset.tudiennghetu);
   if (t('[data-tudiennghe]'))   return ngheThuCachDoc();
+  if (t('[data-tudiencsv]'))    return chonNhapTuDien();
+  if (t('[data-tudienghide]'))  return dat({ ...S, tuDienNhap: { ...S.tuDienNhap,
+                                                   ghiDe: !S.tuDienNhap.ghiDe } });
+  if (t('[data-tudiennhaphuy]')) return dat({ ...S, tuDienNhap: null });
+  if (t('[data-tudiennhap]'))   return nhapTuDien();
+  if ((n = t('[data-tudienlay]'))) return khoiPhucTuDien(n.dataset.tudienlay);
   if (t('[data-tudienluu]')) {
     const tu = $('#oTuMoi') ? $('#oTuMoi').value.trim() : '';
     const doc = $('#oDocMoi') ? $('#oDocMoi').value.trim() : '';
-    if (!tu || !doc) { moBao('Cần điền cả chữ và cách đọc.'); return; }
+    if (!tu || !doc) {
+      return dat({ ...S, tuDienSua: { ...(S.tuDienSua || {}), tu, doc,
+                                      loi: 'Cần điền cả chữ và cách đọc.' } });
+    }
     const cu = (S.tuDienSua || {}).tuCu || '';
     return suaTuDien(cu ? 'sua' : 'them', tu, doc, cu);
   }
   if ((n = t('[data-tudiensua]'))) {
-    return dat({ ...S, tuDienSua: { tuCu: n.dataset.tudiensua,
-                                    tu: n.dataset.tudiensua,
-                                    doc: n.dataset.tudiendoc || '' } });
+    return moFormTuDien({ tuCu: n.dataset.tudiensua, tu: n.dataset.tudiensua,
+                          doc: n.dataset.tudiendoc || '' });
   }
   if ((n = t('[data-tudienxoa]'))) {
     // Xoá là việc không lấy lại được, mà người dùng đích là người lớn tuổi —
     // hỏi lại một câu rõ ràng trước khi xoá.
-    const tu = n.dataset.tudienxoa;
-    if (!window.confirm(`Xoá “${tu}” khỏi từ điển phát âm?\n\n`
-                        + 'Máy sẽ quay lại đọc chữ này theo cách mặc định.')) return;
-    return suaTuDien('xoa', tu);
+    return hoiXoaTuDien(n.dataset.tudienxoa);
   }
   if (t('[data-nhanbangiong]')) return nhanBanGiong();
   if ((n = t('[data-menugiong]'))) return moMenuGiong(n);
@@ -3958,7 +3984,9 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'oTuMoi' || e.target.id === 'oDocMoi') {
     // Giữ chữ đang gõ vào S nhưng KHÔNG vẽ lại: vẽ lại là ô input thành node
     // mới, mất tiêu điểm và người dùng gõ được đúng một chữ.
-    S.tuDienSua = { ...(S.tuDienSua || {}),
+    const oLoi = $('.tudien__loi');
+    if (oLoi && oLoi.remove) oLoi.remove();
+    S.tuDienSua = { ...(S.tuDienSua || {}), loi: '',
                     [e.target.id === 'oTuMoi' ? 'tu' : 'doc']: e.target.value };
     return;
   }
@@ -4295,7 +4323,7 @@ function chonTatCa() {
 }
 
 const PHIM_CHU_CAI_TOAN_CUC = ['o', 'e', 'h', 'b', 'w', 'g', 'm', 'k', 'l'];
-const PHIM_DAU_TOAN_CUC = ['=', '+', '-', '/', '.'];
+const PHIM_DAU_TOAN_CUC = ['=', '+', '-', '/', '.', '0'];
 
 function phimToanCucKhiDangGo(e) {
   if (e.key === 'F1') return true;
@@ -4457,6 +4485,7 @@ document.addEventListener('keydown', (e) => {
      Nhận cả '+' vì bàn phím có Shift trả '+' chứ không trả '='. */
   if (c && (e.key === '=' || e.key === '+')) { e.preventDefault(); return LENH['Cỡ chữ lớn hơn'](); }
   if (c && e.key === '-') { e.preventDefault(); return LENH['Cỡ chữ nhỏ hơn'](); }
+  if (c && e.key === '0') { e.preventDefault(); return LENH['Cỡ chữ gốc'](); }
   if (c && e.key === '/') { e.preventDefault(); return LENH['Danh sách phím tắt'](); }
   if (c && e.key === '.') { e.preventDefault(); return LENH['Dừng'](); }
   if (c && k === 'k')     { e.preventDefault(); return LENH['Soát văn bản'](); }
@@ -4484,6 +4513,9 @@ document.addEventListener('keydown', (e) => {
     moBao(`Tốc độ đọc: ${tocDoMoi >= 0 ? '+' : ''}${tocDoMoi}%`, 'Tốc độ giọng đọc');
     return;
   }
+  // Đứng ở công tắc gạt thì phím cách là gạt công tắc, không phải nghe bài.
+  if (e.key === ' ' && e.target && e.target.closest
+      && e.target.closest('[role=switch]')) return;
   if (e.key === ' ') {
     e.preventDefault();
     if (S.view === 'dang_doc') return LENH['Tạm dừng']();
@@ -5777,6 +5809,42 @@ async function datCaiDat(khoa, bat) {
   if (!kq) { moBao('Chưa đổi được thiết lập này.'); return; }
   duLieuCaiDat = kq;
   ve();
+  const bao = loiDaDungDoc(kq);
+  if (bao) moBao(bao.trim(), 'Đã áp dụng', 0);
+}
+
+/* Đổi cách đọc giữa lúc đang nghe thì máy phải dựng lại bài, tức tiếng ngừng.
+   Không nói ra thì người dùng chỉ thấy loa tự nhiên im. */
+function loiDaDungDoc(kq) {
+  if (!kq || !kq.docDaDung) return '';
+  return kq.docDaDung === 'tam_dung'
+    ? ' Máy đã tạm dừng đọc. Bấm Nghe để đọc tiếp từ chỗ đang dở.'
+    : ' Máy đã dừng đọc. Bấm Nghe để nghe lại theo cách đọc mới.';
+}
+
+/** Đặt lại mặc định: nói rõ từng mục sẽ đổi ra sao rồi mới làm. */
+async function hoiDatLaiCaiDat() {
+  const khac = await api('moi_xem_dat_lai');
+  if (!khac) { moBao('Chưa đọc được cài đặt.'); return; }
+  const dong = khac.map((m) => [m.nhan, `${m.cu} → ${m.moi}`]);
+  if (S.theme === 'toi') dong.push(['Màu nền', 'Tối → Sáng']);
+  if ((S.zoom || 100) !== 100) dong.push(['Cỡ chữ vùng văn bản', `${S.zoom}% → 100%`]);
+  if (!dong.length) { moBao('Mọi cài đặt đang ở mức mặc định rồi.'); return; }
+  moHopHoi('Đặt lại mặc định?', [
+    'Những mục dưới đây sẽ trở về mức ban đầu của chương trình:',
+    ...dong,
+    'Giọng đọc, thư mục xuất, mã dịch thuật, từ điển và tệp của bạn giữ nguyên.',
+  ], [
+    { ma: 'huy', nhan: 'Giữ như đang có', chinh: true },
+    { ma: 'datlai', nhan: `Đặt lại ${dong.length} mục` },
+  ], async (ma) => {
+    if (ma !== 'datlai') return;
+    const kq = khac.length ? await api('moi_dat_lai_cai_dat') : await api('moi_cai_dat');
+    if (!kq) { moBao('Chưa đặt lại được.', 'Cài đặt', 0); return; }
+    duLieuCaiDat = kq;
+    dat({ ...S, theme: 'sang', zoom: 100 });
+    moBao(`Đã đặt lại ${dong.length} mục.${loiDaDungDoc(kq)}`, 'Cài đặt');
+  });
 }
 
 async function doiThuMucXuat() {
@@ -5788,50 +5856,159 @@ async function doiThuMucXuat() {
 
 let duLieuTuDien = null;
 
-async function moManTuDien() {
+/** `them`: vào thẳng ô Thêm từ (lối từ màn Soát), điền sẵn chữ đang bôi đen. */
+async function moManTuDien(them = false) {
+  const boi = them === true && window.getSelection ? String(window.getSelection() || '').trim() : '';
+  const tu = boi.length <= 40 && !/[\r\n]/.test(boi) ? boi : '';
   if (!coPython()) { moBao('Từ điển phát âm cần chạy bằng GiongViet.'); return; }
   duLieuTuDien = await api('moi_tu_dien', '');
   if (!duLieuTuDien) { moBao('Chưa đọc được từ điển.'); return; }
-  dat({ ...dongHetMenu(S), man: 'tudien', tuDienTim: '', tuDienSua: null });
+  dat({ ...dongHetMenu(S), man: 'tudien', tuDienTim: '', tuDienNhap: null, ngheTuDien: '',
+        tuDienSua: them === true ? { tuCu: '', tu, doc: '' } : null });
+  if (them === true) tuDienTieuDiem(tu);
+}
+
+/** Đặt con trỏ vào ô đầu còn trống, để gõ được ngay khỏi phải bấm. */
+function tuDienTieuDiem(tu) {
+  const o = $(tu ? '#oDocMoi' : '#oTuMoi');
+  if (o && o.focus) o.focus();
+}
+
+function moFormTuDien(muc) {
+  dungNgheThu();
+  dat({ ...S, tuDienSua: muc });
+  tuDienTieuDiem(muc.tu);
 }
 
 async function timTuDien(chu) {
-  duLieuTuDien = await api('moi_tu_dien', chu) || duLieuTuDien;
-  const bangEl = document.querySelector('.tudien .soat__bang');
-  if (bangEl && typeof veHangTu === 'function') {
-    const muc = (duLieuTuDien && duLieuTuDien.muc) || [];
-    bangEl.innerHTML = `<div class="soat__hang soat__hang--dau">
-        <span class="tudien__c1">Từ trong văn bản</span>
-        <span class="tudien__c2">Đọc thành</span>
-        <span class="tudien__c3">Hành động</span>
-      </div>
-      ${muc.length ? muc.map(veHangTu).join('')
-        : `<div class="giongkho__trong">${
-            S.tuDienTim ? 'Không tìm thấy mục nào khớp.'
-                        : 'Từ điển đang trống. Bấm “Thêm từ” để dạy máy đọc.'}</div>`}`;
-  }
-  const phuEl = document.querySelector('.tudien .soat__phu');
-  if (phuEl && duLieuTuDien) {
-    phuEl.textContent = `${duLieuTuDien.hienThi || 0}/${duLieuTuDien.tong || 0} mục${
-      duLieuTuDien.rieng ? ` · ${duLieuTuDien.rieng} mục anh tự thêm` : ''}`;
-  }
-}
-
-/** Thêm / sửa / xoá một mục. Python ghi tudien.ini rồi trả bảng đã cập nhật. */
-async function suaTuDien(viec, tu, doc, tuCu) {
-  const kq = await api('moi_sua_tu_dien', viec, tu, doc || '', tuCu || '');
-  if (!kq) { moBao('Chưa lưu được. Hãy kiểm lại chữ và cách đọc.'); return; }
+  const kq = await api('moi_tu_dien', chu);
+  // Gõ nhanh thì câu trả lời của lượt trước có thể về sau lượt này.
+  if (!kq || chu !== S.tuDienTim) return;
   duLieuTuDien = kq;
-  dat({ ...S, tuDienSua: null });
-  moBao(viec === 'xoa' ? `Đã xoá “${tu}” khỏi từ điển.`
-                       : `Đã lưu cách đọc cho “${tu}”.`);
+  const bangEl = document.querySelector('.tudien .soat__bang');
+  if (bangEl) bangEl.innerHTML = veBangTuDien(S, kq);
+  const phuEl = document.querySelector('.tudien .soat__phu');
+  if (phuEl) phuEl.textContent = chuDemTuDien(kq);
 }
 
-/** Nghe thử cách đọc vừa gõ, trước khi lưu. */
-function ngheThuCachDoc() {
-  const doc = $('#oDocMoi') ? $('#oDocMoi').value.trim() : '';
-  if (!doc) { moBao('Hãy gõ cách đọc trước đã.'); return; }
-  if (coPython()) api('moi_nghe_cau', doc);
+/** Thêm / sửa / xoá một mục. Python ghi từ điển rồi trả bảng đã cập nhật. */
+let dangSuaTuDien = false;
+
+async function suaTuDien(viec, tu, doc, tuCu) {
+  if (dangSuaTuDien) return;              // bấm đúp: lượt trước còn đang ghi
+  dangSuaTuDien = true;
+  try { await ghiTuDien(viec, tu, doc, tuCu); } finally { dangSuaTuDien = false; }
+}
+
+async function ghiTuDien(viec, tu, doc, tuCu) {
+  dungNgheThu();
+  // Ghi có thể mất vài giây, người dùng kịp mở ô sửa từ khác: chỉ được đóng
+  // hay báo lỗi vào ĐÚNG ô đã gửi đi.
+  const oDaGui = S.tuDienSua;
+  const cungO = () => S.tuDienSua && oDaGui && S.tuDienSua.tuCu === oDaGui.tuCu
+    && S.tuDienSua.tu === oDaGui.tu && S.tuDienSua.doc === oDaGui.doc;
+  const tim = S.tuDienTim || '';
+  const kq = await api('moi_sua_tu_dien', viec, tu, doc || '', tuCu || '', tim);
+  if (!kq || kq.loi) {
+    const loi = (kq && kq.loi) || 'Chưa lưu được. Hãy kiểm lại chữ và cách đọc.';
+    // Lỗi nằm ngay dưới ô đang gõ và ở lại đó, không trôi đi sau vài giây.
+    if (viec !== 'xoa' && cungO()) {
+      return dat({ ...S, tuDienSua: { ...S.tuDienSua, loi } });
+    }
+    moBao(loi, 'Từ điển phát âm', 0);
+    return;
+  }
+  duLieuTuDien = kq;
+  // Xoá một dòng thì không được vứt luôn mục khác đang gõ dở ở ô phía trên.
+  const giuForm = viec === 'xoa' ? S.tuDienSua && S.tuDienSua.tuCu !== tu : !cungO();
+  dat({ ...S, tuDienSua: giuForm ? S.tuDienSua : null });
+  // Đã gõ ô tìm sang chữ khác trong lúc chờ: lọc lại theo chữ đang thấy.
+  if ((S.tuDienTim || '') !== tim) timTuDien(S.tuDienTim || '');
+  const anDi = viec !== 'xoa' && tim && !(kq.muc || []).some((m) => m.tu === tu);
+  moBao((viec === 'xoa' ? `Đã xoá “${tu}” khỏi từ điển.`
+         : kq.docCu ? `“${tu}” đã có sẵn, đã đổi cách đọc từ “${kq.docCu}” thành “${doc}”.`
+         : `Đã lưu cách đọc cho “${tu}”.`)
+        + (anDi ? ` Bảng đang lọc theo “${tim}” nên chưa hiện mục này.` : '')
+        + loiDaDungDoc(kq), 'Từ điển phát âm');
+}
+
+function hoiXoaTuDien(tu) {
+  const m = ((duLieuTuDien && duLieuTuDien.muc) || []).find((x) => x.tu === tu) || {};
+  moHopHoi('Xoá khỏi từ điển?', [
+    `“${tu}” đang đọc là “${m.doc || ''}”.`,
+    !m.sanCo ? 'Đây là mục tự thêm. Xoá rồi muốn có lại thì phải gõ lại.'
+      : m.daSua ? 'Đây là mục có sẵn mà bạn đã sửa. Sau này khôi phục được ở cuối bảng, '
+                  + 'nhưng theo cách đọc ban đầu.'
+      : 'Đây là mục có sẵn. Sau này khôi phục được ở cuối bảng.',
+  ], [
+    { ma: 'huy', nhan: 'Giữ lại', chinh: true },
+    { ma: 'xoa', nhan: 'Xoá' },
+  ], (ma) => { if (ma === 'xoa') suaTuDien('xoa', tu); });
+}
+
+async function khoiPhucTuDien(tu) {
+  const kq = await api('moi_khoi_phuc_tu_dien', tu, S.tuDienTim || '');
+  if (!kq) { moBao('Chưa khôi phục được mục này.', 'Từ điển phát âm', 0); return; }
+  duLieuTuDien = kq;
+  ve();
+  moBao(`Đã khôi phục “${tu}”.${loiDaDungDoc(kq)}`, 'Từ điển phát âm');
+}
+
+/** Chọn tệp CSV rồi bày bảng xem trước. Chưa ghi gì vào từ điển. */
+async function chonNhapTuDien() {
+  dungNgheThu();
+  const kq = await api('moi_chon_nhap_tu_dien');
+  if (!kq) return;                       // người dùng bấm Huỷ ở hộp chọn tệp
+  if (kq.loi) { moBao(kq.loi, 'Chưa nhập được', 0); return; }
+  if (S.man !== 'tudien') return;
+  dat({ ...S, tuDienNhap: { ...kq, ghiDe: false } });
+}
+
+async function nhapTuDien() {
+  const nhap = S.tuDienNhap;
+  if (!nhap || nhap.dangNhap) return;
+  S.tuDienNhap = { ...nhap, dangNhap: true };     // chặn bấm đúp
+  const kq = await api('moi_nhap_tu_dien', !!nhap.ghiDe, S.tuDienTim || '');
+  if (!kq) {
+    dat({ ...S, tuDienNhap: null });
+    moBao('Chưa nhập được. Hãy chọn lại tệp rồi thử lại.', 'Từ điển phát âm', 0);
+    return;
+  }
+  duLieuTuDien = kq;
+  dat({ ...S, tuDienNhap: null });
+  moBao(`Đã thêm ${kq.them} mục${kq.doi ? `, đổi ${kq.doi} mục` : ''}.${loiDaDungDoc(kq)}`,
+        'Từ điển phát âm');
+}
+
+/* Nghe thử cách đọc: ô đang gõ, hoặc một dòng của bảng. Bấm lần nữa là dừng.
+
+   Phải đặt S.dangNgheThu NGAY, trước khi Python trả lời: dungNgheThu() đứng yên
+   khi cờ ấy rỗng, nên trước đây đóng màn rồi mà loa vẫn đọc tiếp. */
+let luotNgheTuDien = 0;
+
+async function ngheThuCachDoc(doc, tu) {
+  const khoa = tu || '#moi';
+  if (S.dangNgheThu && S.ngheTuDien === khoa) return dungNgheThu();
+  if (doc === undefined) doc = $('#oDocMoi') ? $('#oDocMoi').value.trim() : '';
+  if (!doc) {
+    return dat({ ...S, tuDienSua: { ...(S.tuDienSua || {}), loi: 'Hãy gõ cách đọc trước đã.' } });
+  }
+  if (!coPython()) return;
+  const the = `tudien:${++luotNgheTuDien}`;
+  dat({ ...S, dangNgheThu: the, ngheTuDien: khoa });
+  const kq = await api('moi_nghe_cau', doc);
+  if (S.dangNgheThu !== the) {
+    // Đã bấm dừng hoặc đóng màn trong lúc chờ: lượt phát vừa khởi động là thừa.
+    if (!S.dangNgheThu && kq && !kq.loi) api('moi_dung_nghe_thu');
+    return;
+  }
+  if (!kq || kq.loi) {
+    dat({ ...S, dangNgheThu: '', ngheTuDien: '' });
+    moBao((kq && kq.loi) || 'Chưa nghe thử được.', 'Nghe thử', 0);
+    return;
+  }
+  // Python báo phát xong bằng MÃ GIỌNG, nên cờ phải mang đúng mã ấy.
+  dat({ ...S, dangNgheThu: kq.ma || the, ngheTuDien: khoa });
 }
 
 // ---------------------------------------------------------------- nghe thử

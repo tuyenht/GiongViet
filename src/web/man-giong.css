@@ -201,7 +201,51 @@
 }
 .tudien__c1 { flex: none; width: 250px; display: flex; align-items: center; gap: 8px; }
 .tudien__c2 { flex: 1; min-width: 0; color: var(--txt2); }
-.tudien__c3 { flex: none; width: 130px; display: flex; gap: 12px; justify-content: flex-end; }
+.tudien__c3 { flex: none; min-width: 250px; display: flex; gap: 4px; justify-content: flex-end; }
+.tudien__c4 { flex: none; width: 320px; padding-left: 12px; color: var(--txt2); }
+.tudien .soat__hang--dau { font-size: 14px; color: var(--txt2); text-transform: none; letter-spacing: 0; }
+.tudien__c1 { padding-right: 12px; box-sizing: border-box; }
+.tudien .tudien__nhan { font-size: 14px; color: var(--txt2); }
+@media (max-width: 560px) {
+  .tudien__hang { flex-wrap: wrap; }
+  .tudien__hang .tudien__c1, .tudien__hang .tudien__c2,
+  .tudien__hang .tudien__c3, .tudien__hang .tudien__c4 { flex: 1 1 100%; width: auto; padding-left: 0; }
+  .tudien .soat__hang--dau { display: none; }
+  .tudien .giongkho__thanh { flex-wrap: wrap; height: auto; }
+}
+/* Chữ dài xuống dòng, không tràn sang cột bên. */
+.tudien__c1, .tudien__c2, .tudien__c4 { overflow-wrap: anywhere; }
+.tudien__hang { font-size: 16px; }
+.tudien__hang:hover { background: var(--sub-h); }
+/* Vùng bấm 44px: người dùng phần lớn lớn tuổi, nút 32px là bấm trượt. */
+.tudien__nut { min-height: 44px; font-size: 15px; white-space: nowrap; }
+.tudien__nut:focus-visible, .caidat__chip:focus-visible, .cdgat:focus-visible,
+.tudien__o input:focus-visible, .tudien__tim:focus-visible {
+  outline: 3px solid var(--acc); outline-offset: 2px;
+}
+.tudien__tim { height: 44px; font-size: 16px; }
+.tudien .soat__phu { font-size: 14px; color: var(--txt2); }
+.tudien__chan { font-size: 14px; color: var(--txt2); }
+.tudien__daxoa { padding: 18px 12px 6px; font-size: 15px; font-weight: 600; color: var(--txt2); }
+.tudien__loi { flex-basis: 100%; font-size: 15px; color: var(--err); }
+.tudien__goiy { flex-basis: 100%; font-size: 14px; color: var(--txt2); }
+
+/* Công tắc gạt: rãnh 44×22 nằm trong vùng bấm cao 44px. */
+.cdgat {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 92px; min-height: 44px;
+  padding: 0 8px; border: 0; background: transparent; color: var(--txt); font: inherit;
+  font-size: 15px;
+}
+.cdgat__ranh {
+  flex: none; position: relative; width: 44px; height: 22px; border-radius: 11px;
+  background: var(--ctl); border: 1px solid var(--txt2);
+}
+.cdgat__num {
+  position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--txt2);
+}
+.cdgat.bat .cdgat__ranh { background: var(--acc); border-color: var(--acc); }
+.cdgat.bat .cdgat__num { left: 25px; background: var(--acc-txt); }
 .tudien__nhan {
   flex: none; padding: 1px 7px; border-radius: 8px; font-size: 11px;
   background: var(--chip-bg); color: var(--txt3);
@@ -214,30 +258,39 @@
 }
 .tudien__o { display: flex; flex-direction: column; gap: 4px; width: 230px; }
 .tudien__o--rong { flex: 1; min-width: 220px; width: auto; }
-.tudien__o span { font-size: 12px; color: var(--txt3); }
+.tudien__o span { font-size: 14px; color: var(--txt2); }
 .tudien__o input {
-  height: 30px; padding: 0 9px; font: inherit; font-size: 14px;
+  height: 44px; padding: 0 10px; font: inherit; font-size: 16px;
   background: var(--layer); color: var(--txt);
-  border: 1px solid var(--stroke2); border-bottom-width: 2px;
-  border-bottom-color: var(--acc); border-radius: 5px 5px 0 0;
+  border: 1px solid var(--txt3); border-bottom-width: 2px; border-radius: 5px;
 }
 .tudien__o input:focus { outline: none; border-color: var(--acc); }
 
 /* ============================================================ màn Cài đặt */
 
-.caidat { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.caidat__than { flex: 1; min-height: 0; display: flex; }
+.caidat__mucluc {
+  flex: none; width: 200px; padding: 14px 8px; overflow: auto;
+  border-right: 1px solid var(--stroke);
+}
+.caidat__muclucnut { width: 100%; min-height: 44px; font-size: 16px; }
+.caidat__chip { min-height: 44px; min-width: 44px; }
+#btnXoaCacheDia, #cdGeminiKey, #cdOpenAIKey, #luuKeyGemini, #luuKeyOpenAI { min-height: 44px; }
+.tudien__khung > span { align-self: center; font-size: 16px; }
+@media (max-width: 760px) { .caidat__mucluc { display: none; } }
+.caidat { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 14px 16px; }
 .caidat__nhom {
   background: var(--layer2); border: 1px solid var(--stroke); border-radius: 8px;
   padding: 12px 14px; margin-bottom: 14px;
 }
 .caidat__ten { font-size: 15px; font-weight: 600; }
-.caidat__mota { font-size: 12.5px; color: var(--txt3); margin: 2px 0 8px; }
+.caidat__mota { font-size: 14px; color: var(--txt2); margin: 2px 0 8px; }
 .caidat__muc {
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 9px 0; border-top: 1px solid var(--divider);
 }
-.caidat__nhan { flex: 1; min-width: 220px; font-size: 14px; }
-.caidat__goiy { display: block; font-size: 12.5px; color: var(--txt3); margin-top: 2px; }
+.caidat__nhan { flex: 1; min-width: 220px; font-size: 16px; }
+.caidat__goiy { display: block; font-size: 14px; color: var(--txt2); margin-top: 2px; }
 .caidat__dieu { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .caidat__gt {
   font-size: 13px; color: var(--txt2); max-width: 420px;

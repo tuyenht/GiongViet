@@ -202,7 +202,7 @@ function veSoatChuanHoa(S, D) {
               title="${esc(viKhoa || `Nghe riêng đoạn ${S.sel} — nghe hết đoạn thì dừng`)}"
             >▶ Nghe thử đoạn ${S.sel}</button>`
           : '<span class="soat__chan__mo">Bấm một dòng ở bảng trên để nghe thử đoạn đó</span>'}
-        <button class="nut nut--vien" data-lenh="Từ điển phát âm"
+        <button class="nut nut--vien" data-lenh="Từ điển phát âm" data-tudienthem="1"
           >Thêm vào từ điển phát âm</button>
       </span>
     </div>`;

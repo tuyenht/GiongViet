@@ -121,6 +121,10 @@ class _Thu(ApiMoi):
         self._nghe_rieng = False
         self.so_lan_nap_truoc = 0
 
+    def _day(self, patch):
+        # Lop gia khong co cua so; giu lai goi cuoi de soi.
+        self.goi_cuoi = dict(patch)
+
     def _nap_truoc_mau_dau(self, vi_tri=None):
         # CHAN co y. Ban that hen mot threading.Timer 150 ms roi tong hop
         # tieng. Dung bai do la giua luc kiem may phat tieng that - va bai se

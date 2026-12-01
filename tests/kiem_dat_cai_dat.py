@@ -101,6 +101,10 @@ class _Thu(ApiMoi):
         self._moc_phat = None
         self._nghe_rieng = False
 
+    def _day(self, patch):
+        # Lop gia khong co cua so; giu lai goi cuoi de soi.
+        self.goi_cuoi = dict(patch)
+
     def _nap_truoc_mau_dau(self, vi_tri=None):
         # Chan: ban that hen Timer 150 ms roi TONG HOP TIENG THAT.
         pass
