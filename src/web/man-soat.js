@@ -199,7 +199,7 @@ function veSoatChuY(S, cy) {
           ${c.cham ? `<span class="cham cham--${c.cham}"></span>` : ''}
           ${c.ten} (${dem[c.ma]})
         </button>`).join('')}
-      ${locLoai ? `<button class="soat__chip mo" data-soatloai="" title="Bỏ lọc theo loại">
+      ${locLoai ? `<button class="soat__chip soat__boloc mo" data-soatloai="" title="Bỏ lọc theo loại">
           ${esc(TEN_LOAI_SOAT[locLoai] || locLoai)} ✕</button>` : ''}
       <span class="soat__chi">Bấm một dòng để nhảy tới đoạn tương ứng</span>
       <span class="soat__dauphai">

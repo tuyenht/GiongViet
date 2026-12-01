@@ -15,6 +15,7 @@
 .soat__chi { font-size: 14px; color: var(--txt3); }
 .soat__dong { flex: none; min-width: 44px; }
 .soat__nut { min-height: 44px; flex: none; }
+.soat__dau .soat__boloc { height: 44px; border-radius: 22px; font-size: 14px; }
 .soat__thanh .soat__phu {
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

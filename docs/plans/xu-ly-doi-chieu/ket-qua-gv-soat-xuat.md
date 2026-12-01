@@ -73,7 +73,7 @@ Không đụng `DocCongDuc.py`, `soat.py`, đường đóng gói, dữ liệu ng
 ## Chưa kiểm
 
 - `.exe`, WebView2, tiếng thật của tệp xuất, trình đọc màn hình.
-- Nút có sẵn trong bảng (▶ 24px, «Tới đoạn», «Bỏ qua», viên lọc 26px) và viên bỏ lọc mới theo cùng cỡ **không đạt 44px**. Phóng riêng lên thì mỗi hàng cao gấp đôi; cần chủ dự án chọn.
+- Nút có sẵn trong bảng (▶ 24px, «Tới đoạn», «Bỏ qua», viên lọc 26px) **không đạt 44px**. Phóng riêng lên thì mỗi hàng cao gấp đôi; cần chủ dự án chọn.
 - Cửa sổ 1000px: chữ các nút thanh công cụ xuống hai dòng; thanh ấy không thuộc phần này.
 
 ## Việc để lại
