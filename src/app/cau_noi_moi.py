@@ -30,7 +30,7 @@ import webview
 import DocCongDuc as engine
 
 from giaodien import cai_dat, du_lieu, he_thong, nhat_ky, thu_vien_giong, tu_dien
-from giaodien_moi import (am_thanh_loc, ho_so_v2, khoa_du_lieu, luu_tep,
+from giaodien_moi import (am_thanh_loc, cach_doc, ho_so_v2, khoa_du_lieu, luu_tep,
                           so_dien_thoai, soat_moi, xuat_moi)
 from giaodien.cau_noi import Api
 from giaodien.du_lieu import _chia_tu
@@ -869,9 +869,12 @@ class ApiMoi(Api):
             except Exception:
                 pass
             
+            # Không lấy được danh sách bảng thì chỉ còn cách gọi bảng theo TÊN;
+            # gọi theo số là lấy nhầm bảng đầu mà vẫn tưởng đúng bảng đã chọn.
+            goi_theo_ten = not sheet_list and bool(ten_sheet)
             if not sheet_list:
-                sheet_list = ["Sheet1"]
-                gid_map["Sheet1"] = "0"
+                sheet_list = [ten_sheet or "Sheet1"]
+                gid_map[sheet_list[0]] = "0"
             
             # Khớp sheet cần tải (hỗ trợ không phân biệt hoa thường và không dấu)
             def _tim_sheet_va_gid(target_sheet: str) -> tuple:
@@ -889,7 +892,9 @@ class ApiMoi(Api):
                 for s_name, s_gid in gid_map.items():
                     if t_slug in _slug(s_name) or _slug(s_name) in t_slug:
                         return s_name, s_gid
-                return target_sheet, (gid_map.get(sheet_list[0], "0") if sheet_list else "0")
+                # Không có bảng tên ấy: đọc bảng đầu và báo ĐÚNG tên bảng đó. Trả lại
+                # tên người dùng chọn là màn hình ghi một đằng, máy đọc một nẻo.
+                return sheet_list[0], gid_map.get(sheet_list[0], "0")
 
             current_sheet, gid_val = _tim_sheet_va_gid(ten_sheet)
             gid_param = f"&gid={gid_val}"
@@ -897,10 +902,12 @@ class ApiMoi(Api):
             rows = []
             export_url = f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv{gid_param}"
             try:
+                if goi_theo_ten:
+                    raise LookupError
                 req = urllib.request.Request(export_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
                 with urllib.request.urlopen(req, timeout=12) as resp:
                     raw_csv = resp.read().decode("utf-8", errors="ignore")
-                reader = csv.reader(io.StringIO(raw_csv))
+                reader = csv.reader(io.StringIO(cach_doc.bo_trang_web(raw_csv)))
                 rows = [r for r in reader if any(str(cell).strip() for cell in r)]
             except Exception:
                 rows = []
@@ -911,7 +918,7 @@ class ApiMoi(Api):
                     req = urllib.request.Request(gviz_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
                     with urllib.request.urlopen(req, timeout=8) as resp:
                         raw_csv = resp.read().decode("utf-8", errors="ignore")
-                    reader = csv.reader(io.StringIO(raw_csv))
+                    reader = csv.reader(io.StringIO(cach_doc.bo_trang_web(raw_csv)))
                     rows = [r for r in reader if any(str(cell).strip() for cell in r)]
                 except Exception:
                     pass
@@ -920,21 +927,23 @@ class ApiMoi(Api):
                 return {"loi": f"Không tải được dữ liệu bảng '{current_sheet}' từ Google Sheet.\n(Hãy đảm bảo trang tính đã được bật quyền xem công khai)."}
         else:
             tep_path = nguon_str
-            if not tep_path or not Path(tep_path).exists():
-                # Tính từ thư mục chương trình, KHÔNG viết cứng: kho đã lên
-                # GitHub và bản .exe cài ở đâu cũng được, viết cứng là máy nào
-                # khác cũng trỏ vào chỗ không có gì.
-                mac_dinh_excel = engine.BASE_DIR / "data" / "mau_google_sheets" / "Mau_Du_Lieu_Giong_Viet.xlsx"
-                if mac_dinh_excel.exists():
-                    tep_path = str(mac_dinh_excel)
-                else:
-                    chon = self._window.create_file_dialog(
-                        DIALOG_OPEN,
-                        file_types=("Tệp bảng tính (*.xlsx;*.csv;*.tsv;*.txt)", "Tất cả tệp (*.*)"))
-                    if not chon:
-                        return None
-                    tep_path = chon[0]
-            
+            if not tep_path:
+                chon = self._window.create_file_dialog(
+                    DIALOG_OPEN,
+                    file_types=("Tệp bảng tính (*.xlsx;*.csv;*.tsv;*.txt)", "Tất cả tệp (*.*)"))
+                if not chon:
+                    return None
+                tep_path = chon[0]
+            elif not Path(tep_path).is_absolute():
+                # Tệp mẫu đi kèm ghi bằng đường dẫn tương đối, tính từ thư mục
+                # chương trình. KHÔNG viết cứng: bản .exe cài ở đâu cũng được.
+                tep_path = str(engine.BASE_DIR / tep_path)
+            if not Path(tep_path).is_file():
+                # Tuyệt đối không lấy tệp mẫu thế vào: người dùng dời hay đổi tên
+                # tệp của mình thì phải nói, không được đọc to tên người mẫu.
+                return {"loi": f"Không tìm thấy tệp:\n{tep_path}\n"
+                               "Tệp có thể đã bị dời chỗ hoặc đổi tên. Hãy bấm “Chọn tệp…”."}
+
             p = Path(tep_path)
             ext = p.suffix.lower()
             if ext in ('.xlsx', '.xlsm', '.xltx'):
@@ -965,7 +974,7 @@ class ApiMoi(Api):
                     current_sheet = ws.title
                     rows = []
                     for r in ws.iter_rows(values_only=True):
-                        row_vals = ["" if v is None else str(v).strip() for v in r]
+                        row_vals = [cach_doc.o_excel(v) for v in r]
                         if any(row_vals):
                             rows.append(row_vals)
                     wb.close()
@@ -976,12 +985,7 @@ class ApiMoi(Api):
                 sheet_list = [f"Tệp đơn ({p.name})"]
                 current_sheet = sheet_list[0]
                 try:
-                    raw_text = p.read_text(encoding="utf-8", errors="ignore")
-                    if not raw_text.strip():
-                        try:
-                            raw_text = p.read_text(encoding="utf-16", errors="ignore")
-                        except Exception:
-                            pass
+                    raw_text = cach_doc.giai_ma(p.read_bytes())
                     delim = '\t' if '\t' in raw_text and raw_text.count('\t') > raw_text.count(',') else (';' if raw_text.count(';') > raw_text.count(',') else ',')
                     reader = csv.reader(io.StringIO(raw_text), delimiter=delim)
                     rows = [r for r in reader if any(str(cell).strip() for cell in r)]
@@ -1000,32 +1004,13 @@ class ApiMoi(Api):
             data_rows = rows[3:]
         elif dong_tieu_de == "Không có dòng tiêu đề":
             max_c = max(len(r) for r in rows) if rows else 0
-            headers = [f"Cột {chr(65+i) if i < 26 else f'A{chr(65+i-26)}'}" for i in range(max_c)]
+            headers = [""] * max_c      # doan_cot tự đặt "Cột A", "Cột B"…
             data_rows = rows
         else:
             headers = [str(c).strip() for c in rows[0]]
             data_rows = rows[1:]
 
-        cols = []
-        for i, h in enumerate(headers):
-            letter = chr(65 + i) if i < 26 else f"A{chr(65 + i - 26)}"
-            h_clean = h or f"Cột {letter}"
-            hl = h_clean.lower()
-            if any(k in hl for k in ["tên", "họ", "người", "họ và tên", "phật tử", "học sinh", "khách", "name", "student", "customer", "member", "họ tên"]):
-                use, var, read = "Tên người {ten}", "{ten}", "Tên riêng"
-            elif any(k in hl for k in ["tiền", "công đức", "ủng hộ", "số tiền", "học phí", "viện phí", "mức", "amount", "fee", "cost", "price", "money", "total"]):
-                use, var, read = "Số tiền {sotien}", "{sotien}", "Số tiền"
-            elif any(k in hl for k in ["địa chỉ", "quê", "nơi ở", "pháp danh", "lớp", "phòng", "đơn vị", "địa điểm", "state", "address", "city", "class", "location", "level", "home"]):
-                use, var, read = "Địa chỉ {diachi}", "{diachi}", "Tên riêng"
-            elif any(k in hl for k in ["ngày", "thời gian", "năm", "tháng", "hạn", "date", "time", "year", "month"]):
-                use, var, read = "Ngày tháng {ngay}", "{ngay}", "Ngày tháng"
-            elif any(k in hl for k in ["stt", "số", "mã", "id", "no", "index", "code"]):
-                use, var, read = "Số thứ tự {so}", "{so}", "Số đếm"
-            elif any(k in hl for k in ["ghi chú", "thành tích", "nội dung", "major", "activity", "note", "gender", "extracurricular"]):
-                use, var, read = "Ghi chú {ghichu}", "{ghichu}", "Đọc thường"
-            else:
-                use, var, read = "Bỏ qua", "", "Đọc thường"
-            cols.append({"letter": letter, "head": h_clean, "use": use, "varName": var, "read": read})
+        cols = cach_doc.doan_cot(headers)
 
         parsed_rows = []
         for r in data_rows:
@@ -1046,6 +1031,22 @@ class ApiMoi(Api):
             "isSingleSheet": is_single_sheet,
             "headRow": dong_tieu_de
         }
+
+    def moi_doc_o_ghep(self, ds):
+        """[[cách đọc, giá trị ô], …] -> [{noi, so, ngay}, …], đúng thứ tự gửi.
+
+        Gửi cả loạt trong một lần gọi: mỗi ô một lượt qua cầu thì bảng 2.000
+        dòng mất hàng phút.
+        """
+        ra = []
+        for cach, gia_tri in (ds or []):
+            ngay = cach_doc.ngay_cua(gia_tri)
+            ra.append({
+                "noi": cach_doc.doc_o(gia_tri, cach),
+                "so": cach_doc.tri_so_tien(gia_tri),
+                "ngay": ngay.isoformat() if ngay else "",
+            })
+        return ra
 
     # ------------------------------------------------------------ danh sách công đức
 
