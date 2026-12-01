@@ -12,6 +12,7 @@ engine vẫn dùng chúng, nhưng trước giờ muốn đổi thì phải mở 
 Notepad.
 """
 
+import tempfile
 from pathlib import Path
 
 import DocCongDuc as engine
@@ -19,17 +20,16 @@ import DocCongDuc as engine
 # Phím tắt chỉ để XEM. Đổi được phím tắt là một tính năng khác hẳn, chưa có -
 # bày ô cho bấm vào rồi không đổi được thì thà in ra cho đọc.
 PHIM_TAT = [
-    ("Phát / tạm dừng", "Space"),
-    ("Câu trước / câu sau", "Ctrl + ← / →"),
+    ("Nghe / tạm dừng", "Phím cách"),
     ("Dừng hẳn", "Ctrl + ."),
-    ("Phóng to / thu nhỏ chữ", "Ctrl + + / −"),
+    ("Phóng to / thu nhỏ chữ", "Ctrl + = / −"),
     ("Cỡ chữ gốc", "Ctrl + 0"),
-    ("Nạp lại tệp", "F5"),
-    ("Hướng dẫn", "F1"),
+    ("Mở tệp", "Ctrl + O"),
+    ("Xuất tệp âm thanh", "Ctrl + E"),
+    ("Soát văn bản", "Ctrl + K"),
+    ("Tìm và thay thế", "Ctrl + H"),
+    ("Hướng dẫn nhanh", "F1"),
 ]
-
-CO_CHU = [(70, "Nhỏ"), (85, "Hơi nhỏ"), (100, "Vừa"),
-          (120, "Hơi lớn"), (150, "Lớn"), (200, "Rất lớn")]
 
 
 def _co_chu_byte(so_byte: int) -> str:
@@ -132,6 +132,59 @@ def _muc_nhip_doc(cfg, loai_ho_so) -> list:
             in du_lieu.THANH_TRUOT.get(loai_ho_so or "vanban", [])]
 
 
+def _cong_tac_cach_doc(cfg) -> list:
+    return [
+        _cong_tac("doc_so_bang_chu", "Đọc số thành chữ",
+                  "1.600.000 đọc là “một triệu sáu trăm nghìn” thay vì "
+                  "đọc từng chữ số.",
+                  cfg.get("doc_so_bang_chu")),
+        _cong_tac("bo_markdown", "Bỏ ký hiệu lạ khi đọc",
+                  "Văn bản chép từ web hay lẫn dấu #, *, gạch đầu dòng "
+                  "— bật lên thì không đọc chúng.",
+                  cfg.get("bo_markdown")),
+        _cong_tac("nhan_manh_tien", "Nhấn mạnh dòng có số lớn",
+                  "Nhóm có số lớn nhất trong danh sách được đọc to hơn "
+                  "một chút và nghỉ lâu hơn sau đó.",
+                  cfg.get("nhan_manh_tien")),
+    ]
+
+
+def khac_mac_dinh(cfg: dict, loai_ho_so: str) -> list:
+    """Những mục "Cách đọc" đang bày trên màn mà khác giá trị mặc định.
+
+    Mặc định lấy từ chính engine (nạp một tệp cấu hình rỗng), không
+    chép lại con số sang đây.
+    """
+    from . import ho_so
+    # Tệp RỖNG có thật: đưa đường dẫn không tồn tại thì engine lùi về đúng cấu
+    # hình đang dùng, so với chính nó là không bao giờ thấy khác.
+    with tempfile.TemporaryDirectory() as tam:
+        rong = Path(tam) / "rong.ini"
+        rong.write_text("", encoding="utf-8")
+        goc = engine.doc_cau_hinh(rong)
+    cho_phep = set(ho_so.khoa_cua(loai_ho_so))
+
+    def bang(c):
+        return {m["khoa"]: m for m in
+                _cong_tac_cach_doc(c) + _muc_nhip_doc(c, loai_ho_so)
+                if m["khoa"] in cho_phep}
+
+    def chu(m):
+        if m["kieu"] == "congtac":
+            return "bật" if m["bat"] else "tắt"
+        return m["hienThi"]
+
+    nay, dau = bang(cfg), bang(goc)
+    ket = []
+    for k, m in nay.items():
+        moi = goc[k]
+        if (bool(cfg.get(k)) != bool(moi) if m["kieu"] == "congtac"
+                else abs(float(cfg.get(k) or 0) - float(moi)) > 1e-9):
+            ket.append({"khoa": k, "nhan": m["nhan"], "cu": chu(m),
+                        "moi": chu(dau[k]), "giaTri": moi})
+    return ket
+
+
 def _chu(nhan, goi_y, gia_tri) -> dict:
     return {"kieu": "chu", "nhan": nhan, "goiY": goi_y, "giaTri": gia_tri}
 
@@ -147,44 +200,15 @@ def du_lieu(cfg: dict, tuy_chon: dict, loai_ho_so: str = "",
     # Gõ cứng một đường là màn Cài đặt báo "Chiếm chưa có" kèm lời cảnh báo
     # "xoá là phải tải lại vài trăm MB" trỏ vào một thư mục rỗng.
     thu_muc_mo_hinh = engine.MODELS_DIR
-    co_chu = int(tuy_chon.get("zoom", 100))
 
     nhom = [
-        {
-            "ma": "chung",
-            "nhan": "Chung",
-            "moTa": "Màu nền và cỡ chữ",
-            "muc": [
-                {"kieu": "chon", "khoa": "theme", "nhan": "Màu nền",
-                 "goiY": "Nền sáng dễ đọc ban ngày, nền tối đỡ chói buổi tối.",
-                 "giaTri": tuy_chon.get("theme", "light"),
-                 "chon": [{"ma": "light", "nhan": "Sáng"},
-                          {"ma": "dark", "nhan": "Tối"}]},
-                {"kieu": "chon", "khoa": "zoom", "nhan": "Cỡ chữ vùng văn bản",
-                 "goiY": "Chỉ đổi cỡ chữ của danh sách và văn bản đang đọc.",
-                 "giaTri": str(co_chu),
-                 "chon": [{"ma": str(v), "nhan": f"{n} · {v}%"}
-                          for v, n in CO_CHU]},
-            ],
-        },
         {
             "ma": "doc",
             "nhan": "Cách đọc",
             "moTa": (f"Áp riêng cho hồ sơ “{ten_ho_so}”" if ten_ho_so
                      else "Những thứ ảnh hưởng đến lời đọc"),
             "muc": [
-                _cong_tac("doc_so_bang_chu", "Đọc số thành chữ",
-                          "1.600.000 đọc là “một triệu sáu trăm nghìn” thay vì "
-                          "đọc từng chữ số.",
-                          cfg.get("doc_so_bang_chu")),
-                _cong_tac("bo_markdown", "Bỏ ký hiệu lạ khi đọc",
-                          "Văn bản chép từ web hay lẫn dấu #, *, gạch đầu dòng "
-                          "— bật lên thì không đọc chúng.",
-                          cfg.get("bo_markdown")),
-                _cong_tac("nhan_manh_tien", "Nhấn mạnh dòng có số lớn",
-                          "Nhóm có số lớn nhất trong danh sách được đọc to hơn "
-                          "một chút và nghỉ lâu hơn sau đó.",
-                          cfg.get("nhan_manh_tien")),
+                *_cong_tac_cach_doc(cfg),
                 # Mọi mục nhịp đọc của loại hồ sơ này. Chúng chi phối nhịp đọc
                 # THẬT (engine đọc chúng khi dựng playlist) nhưng trước giờ
                 # không màn nào đặt được — hồ sơ vẫn cất, người dùng vẫn chịu.
@@ -195,11 +219,8 @@ def du_lieu(cfg: dict, tuy_chon: dict, loai_ho_so: str = "",
         {
             "ma": "tep",
             "nhan": "Tệp",
-            "moTa": "Nơi lấy danh sách và nơi lưu tệp xuất ra",
+            "moTa": "Nơi lưu tệp xuất ra",
             "muc": [
-                _duong_dan("data_file", "Tệp danh sách",
-                           "Tệp mở sẵn mỗi lần khởi động chương trình.",
-                           str(cfg.get("data_file", ""))),
                 _duong_dan("thu_muc_xuat", "Thư mục xuất mặc định",
                            "Chỗ gợi ý sẵn khi bấm Xuất file âm thanh; mỗi lần "
                            "xuất vẫn đổi được.",

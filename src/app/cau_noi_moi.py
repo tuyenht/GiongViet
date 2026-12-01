@@ -228,7 +228,17 @@ class ApiMoi(Api):
         KHÔNG dùng moi_dat_doan cho danh sách công đức: hàm ấy đặt
         _loai_tai_lieu = "vanban" và xóa _records, tức biến danh sách thành văn
         bản thường ngay sau khi người dùng đổi một con số.
+
+        Trả "tam_dung" khi đang đọc dở và lần bấm Nghe tới sẽ đọc tiếp đúng
+        chỗ, "dung" khi phải dừng hẳn lượt nghe riêng một đoạn, "" khi không có
+        gì đang đọc.
         """
+        # Chụp lại TRƯỚC khi dừng: dừng xong thì không còn biết đang ở đâu.
+        dang_doc = bool(self._bo_doc.dang_doc)
+        nghe_rieng = bool(self._nghe_rieng)
+        vi_tri_cu = self._bo_doc.index
+        cho_cu = self._cho_dang_doc()
+
         if self._loai_tai_lieu == "congduc" and self._records:
             # GIU CHO DANG DOC. dung() mac dinh dat index = 0, nen ban truoc
             # nguoi dung dang o mau 121 tren 208 ma nhich mot thiet lap la bi
@@ -252,9 +262,47 @@ class ApiMoi(Api):
             # doi cach cat doan), va dat_playlist tu dat lai index.
             self._bo_doc.index = min(vi_tri, max(0, len(self._playlist) - 1))
             self._nghe_rieng = False
-            self._nap_truoc_mau_dau(self._bo_doc.index)
+            self._nap_truoc_mau_dau()
         elif self._doan:
+            self._bo_doc.dung(giu_vi_tri=True)
             self.moi_dat_doan(self._doan)
+            self._bo_doc.index = self._mau_chua(cho_cu)
+            # Nạp trước lại: moi_dat_doan vừa hẹn nạp mẩu đầu bài.
+            self._nap_truoc_mau_dau()
+        else:
+            return ""
+
+        if nghe_rieng:
+            # Playlist một đoạn đã được thay bằng playlist cả bài, không có
+            # chỗ nào để "đọc tiếp".
+            self._bo_doc.index = 0
+            return "dung" if dang_doc else ""
+        if not self._playlist or not (dang_doc or vi_tri_cu > 0):
+            return ""
+        # bo_doc.dung() vừa đẩy "san_sang", mà giao diện hiểu đó là hết bài nên
+        # lần bấm Nghe kế tiếp đọc lại từ đoạn 1. Gói CUỐI phải là tam_dung.
+        self._day({"state": "tam_dung", "pos": self._bo_doc.index + 1})
+        return "tam_dung" if dang_doc else ""
+
+    def _cho_dang_doc(self):
+        """(số đoạn, vị trí ký tự trong đoạn) của mẩu đang đọc, hoặc None."""
+        i = self._bo_doc.index
+        if self._nghe_rieng or not 0 <= i < len(self._doan_cua_mau):
+            return None
+        return self._doan_cua_mau[i], int(self._playlist[i].get("tu") or 0)
+
+    def _mau_chua(self, cho):
+        """Mẩu trong playlist HIỆN TẠI chứa chỗ đã chụp. Đổi độ dài mỗi lần đọc
+        thì cách cắt mẩu đổi theo, nên không lấy lại số thứ tự mẩu cũ được."""
+        ket = 0
+        if cho is None:
+            return ket
+        so_doan, ky_tu = cho
+        for j, n in enumerate(self._doan_cua_mau):
+            tu = int(self._playlist[j].get("tu") or 0)
+            if n < so_doan or (n == so_doan and tu <= ky_tu):
+                ket = j
+        return ket
 
     def moi_dat_doan(self, doan):
         """Giao diện gửi sang mảng đoạn: [{kieu, chu}, ...], đếm từ 1.
@@ -649,12 +697,14 @@ class ApiMoi(Api):
         Màn Từ điển phát âm cần nghe đúng cách đọc vừa gõ trước khi lưu. Vẫn
         đi qua BoNgheThu sẵn có nên không đẻ thêm nguồn phát tiếng nào.
         """
-        if not self._bo_mo_hinh.san_sang or not str(cau or "").strip():
-            return None
+        if not str(cau or "").strip():
+            return {"loi": "Chưa có chữ để nghe thử."}
+        if not self._bo_mo_hinh.san_sang:
+            return {"loi": "Giọng đọc đang được chuẩn bị, bạn chờ vài giây rồi bấm lại."}
+        ma = self._cfg.get("vieneu_voice_id", "")
         self._bo_doc.tam_dung()
-        self._bo_nghe_thu.phat(self._cfg, self._cfg.get("vieneu_voice_id", ""),
-                               str(cau), self._loc_am)
-        return None
+        self._bo_nghe_thu.phat(self._cfg, ma, str(cau), self._loc_am)
+        return {"ma": ma}
 
     def _nghe_thu(self, ma):
         """Nghe thử mẫu giọng với đầy đủ bộ lọc âm thanh đang thiết lập."""
@@ -1404,8 +1454,7 @@ class ApiMoi(Api):
             # Dựng lại playlist: số này quyết định chỗ chèn nghỉ dài, mà chỗ nghỉ
             # được chèn ngay lúc DỰNG playlist chứ không phải lúc phát. Không dựng
             # lại thì đổi xong phải đóng mở lại tệp mới thấy tác dụng.
-            self._dung_lai_playlist_moi()
-            return self.moi_cai_dat()
+            return self._bang_cai_dat_sau_khi_doi(self._dung_lai_playlist_moi())
 
         so_thuc = khoa_so_thuc()
         if khoa in so_thuc:
@@ -1422,8 +1471,7 @@ class ApiMoi(Api):
             self._cfg[khoa] = moi
             engine.save_config(self._cfg)
             self._bo_doc.cap_nhat_cfg(self._cfg)
-            self._dung_lai_playlist_moi()
-            return self.moi_cai_dat()
+            return self._bang_cai_dat_sau_khi_doi(self._dung_lai_playlist_moi())
 
         if khoa not in cho_phep:
             return None
@@ -1438,8 +1486,30 @@ class ApiMoi(Api):
         # trong màn Cài đặt là tài liệu ÂM THẦM biến thành văn bản thường:
         # mất nhóm, mất lời dẫn, và chính hai mục của công đức biến khỏi màn
         # hình họ đang đứng. _dung_lai_playlist_moi() rẽ nhánh đúng loại.
-        self._dung_lai_playlist_moi()
-        return self.moi_cai_dat()
+        return self._bang_cai_dat_sau_khi_doi(self._dung_lai_playlist_moi())
+
+    def _bang_cai_dat_sau_khi_doi(self, viec_doc):
+        """Trả bảng mới kèm việc đã xảy ra với lượt đọc để
+        giao diện nói cho người dùng biết vì sao loa im."""
+        return dict(self.moi_cai_dat(), docDaDung=viec_doc)
+
+    def moi_xem_dat_lai(self):
+        """Những mục "Cách đọc" đang khác mặc định, để hỏi trước khi đặt lại."""
+        return cai_dat.khac_mac_dinh(self._cfg, self._loai_tai_lieu or "vanban")
+
+    def moi_dat_lai_cai_dat(self):
+        """Đưa các mục "Cách đọc" đang bày trên màn về mặc định của chương trình.
+
+        KHÔNG đụng giọng đọc, thư mục xuất hay khoá dịch thuật.
+        """
+        khac = self.moi_xem_dat_lai()
+        if not khac:
+            return self.moi_cai_dat()
+        for m in khac:
+            self._cfg[m["khoa"]] = m["giaTri"]
+        engine.save_config(self._cfg)
+        self._bo_doc.cap_nhat_cfg(self._cfg)
+        return self._bang_cai_dat_sau_khi_doi(self._dung_lai_playlist_moi())
 
     def moi_chon_thu_muc_xuat(self):
         """Mở hộp thoại chọn thư mục xuất mặc định."""
@@ -1456,7 +1526,62 @@ class ApiMoi(Api):
         """Màn hình 5. Api cũ đã có sẵn tu_dien.du_lieu, dùng lại nguyên."""
         return tu_dien.du_lieu(self._tudien, str(tim or ""))
 
-    def moi_sua_tu_dien(self, viec, tu, doc="", tu_cu=""):
+    def _luu_tu_dien(self, tim=""):
+        """Ghi từ điển rồi dựng lại playlist theo ĐÚNG loại tài liệu đang mở.
+
+        Bản của lớp cha đọc lại tệp danh sách từ đĩa theo mô hình một tài liệu,
+        tức dạy máy một chữ là playlist đang nghe bị thay bằng tài liệu khác.
+        """
+        engine.luu_tudien(engine.TUDIEN_FILE, self._tudien)
+        viec_doc = self._dung_lai_playlist_moi()
+        return dict(self.moi_tu_dien(tim), docDaDung=viec_doc)
+
+    def them_tu(self, tu, doc, tim=""):
+        loi = tu_dien.loi_muc(tu, doc)
+        if loi:
+            return {"loi": loi}
+        return super().them_tu(tu, doc, tim)
+
+    def moi_khoi_phuc_tu_dien(self, tu, tim=""):
+        """Lấy lại một mục có sẵn đã lỡ xoá."""
+        tu = str(tu or "").strip()
+        if tu not in engine.TUDIEN_MAC_DINH or tu in self._tudien:
+            return None
+        self._tudien[tu] = engine.TUDIEN_MAC_DINH[tu]
+        return self._luu_tu_dien(str(tim or ""))
+
+    def moi_chon_nhap_tu_dien(self):
+        """Chọn tệp CSV hai cột rồi trả bảng XEM TRƯỚC. Chưa ghi gì cả."""
+        self._cho_nhap_tu_dien = []
+        chon = self._window.create_file_dialog(
+            DIALOG_OPEN,
+            file_types=("Tệp CSV hai cột (*.csv;*.tsv;*.txt)", "Tất cả tệp (*.*)"))
+        if not chon:
+            return None
+        try:
+            hang = tu_dien.doc_tep_hai_cot(chon[0])
+        except ValueError as e:
+            return {"loi": str(e)}
+        except OSError as e:
+            nhat_ky.ghi_loi("nhập từ điển từ CSV", e)
+            return {"loi": "Không mở được tệp này. Tệp có đang mở ở chương trình khác không?"}
+        self._cho_nhap_tu_dien = hang
+        return dict(tu_dien.xem_nhap(self._tudien, hang), ten=Path(chon[0]).name)
+
+    def moi_nhap_tu_dien(self, ghi_de=False, tim=""):
+        """Ghi các dòng vừa xem trước. Mục trùng CHỈ bị đổi khi ghi_de."""
+        # So lại với từ điển lúc NÀY, không tin bảng đã xem từ trước.
+        xem = tu_dien.xem_nhap(self._tudien, getattr(self, "_cho_nhap_tu_dien", []))
+        them = [m for m in xem["muc"] if m["trangThai"] == "moi"]
+        doi = [m for m in xem["muc"] if m["trangThai"] == "trung"] if ghi_de else []
+        self._cho_nhap_tu_dien = []
+        if not them and not doi:
+            return dict(self.moi_tu_dien(tim), them=0, doi=0)
+        for m in them + doi:
+            self._tudien[m["tu"]] = m["doc"]
+        return dict(self._luu_tu_dien(str(tim or "")), them=len(them), doi=len(doi))
+
+    def moi_sua_tu_dien(self, viec, tu, doc="", tu_cu="", tim=""):
         """Thêm / sửa / xoá một mục, rồi trả về bảng đã cập nhật.
 
         Gộp ba việc vào một cửa vì cả ba đều kết thúc giống hệt nhau: ghi
@@ -1466,34 +1591,46 @@ class ApiMoi(Api):
         viec = str(viec or "")
         tu = str(tu or "").strip()
         doc = str(doc or "").strip()
+        tu_cu = str(tu_cu or "").strip()
+        tim = str(tim or "")
+        doc_cu = self._tudien.get(tu, "")
+
+        if viec in ("them", "sua"):
+            # Sửa cách đọc của một mục đang có thì không soi lại vế trái.
+            loi = (tu_dien.loi_cach_doc(doc) if viec == "sua" and tu in self._tudien
+                   else tu_dien.loi_muc(tu, doc))
+            if loi:
+                return {"loi": loi}
+        if viec == "sua" and tu_cu and tu != tu_cu and tu in self._tudien:
+            return {"loi": f"Từ “{tu}” đã có trong từ điển, đọc là “{doc_cu}”. "
+                           "Hãy sửa ở dòng đó."}
 
         if viec == "xoa":
             if tu not in self._tudien:
                 return None
-            kq = self.xoa_tu(tu)
+            kq = self.xoa_tu(tu, tim)
         elif viec == "sua":
             if not tu or not doc:
                 return None
-            kq = self.sua_tu(str(tu_cu or "").strip() or tu, tu, doc)
+            kq = self.sua_tu(tu_cu or tu, tu, doc, tim)
         elif viec == "them":
             if not tu or not doc:
                 return None
             if tu in self._tudien:
                 # Thêm chữ đã có thì coi như sửa - đỡ bắt người dùng tự nhớ
                 # mình đã dạy máy chữ này chưa.
-                kq = self.sua_tu(tu, tu, doc)
+                kq = self.sua_tu(tu, tu, doc, tim)
             else:
-                kq = self.them_tu(tu, doc)
+                kq = self.them_tu(tu, doc, tim)
         else:
             return None
 
-        if kq is None:
-            return None
-        # Cách đọc đổi thì chuỗi engine đọc cũng đổi - dựng lại để màn Soát và
-        # lần bấm Nghe kế tiếp không còn dùng bản cũ.
-        if self._doan:
-            self.moi_dat_doan(self._doan)
-        return self.moi_tu_dien()
+        # Dựng lại playlist nằm trong _luu_tu_dien: cách đọc đổi thì chuỗi
+        # engine đọc cũng đổi. KHÔNG gọi moi_dat_doan ở đây - nó biến danh sách
+        # công đức đang mở thành văn bản thường.
+        if kq is not None and viec == "them" and doc_cu and doc_cu != doc:
+            kq["docCu"] = doc_cu
+        return kq
 
     # ------------------------------------------------------------ thư viện giọng
 
