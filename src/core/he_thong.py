@@ -12,7 +12,9 @@ import DocCongDuc as engine
 
 TUY_CHON_FILE = engine.BASE_DIR / "giaodien.json"
 
-MAC_DINH = {"theme": "light", "zoom": 100, "thu_muc_xuat": ""}
+# "giong_mac_dinh": mã giọng cho hồ sơ TẠO MỚI. Rỗng là chưa chọn.
+MAC_DINH = {"theme": "light", "zoom": 100, "thu_muc_xuat": "",
+            "giong_mac_dinh": ""}
 
 
 def doc_tuy_chon() -> dict:

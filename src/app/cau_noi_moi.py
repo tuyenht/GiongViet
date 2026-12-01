@@ -18,10 +18,12 @@ Kế thừa Api chứ không sửa giaodien/cau_noi.py: bản đang chạy phả
 import csv
 import io
 import re
+import shutil
 import statistics
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -1184,6 +1186,7 @@ class ApiMoi(Api):
                 "rieng": bool(v.get("rieng")),
                 "ngon_ngu": v.get("ngon_ngu", "vi"),
                 "da_ngon_ngu": bool(v.get("da_ngon_ngu", False)),
+                "macDinh": v["id"] == self._tuy_chon.get("giong_mac_dinh"),
                 "mo_ta": mo_ta,
                 "ngan": mo_ta or (" · ".join(x for x in (gioi, vung, tinh) if x))
                         or ("Giọng của tôi" if v.get("rieng") else ""),
@@ -1507,8 +1510,10 @@ class ApiMoi(Api):
         """
         if not self._voices:
             self._nap_giong_nhanh()
-        return thu_vien_giong.du_lieu(self._voices,
-                                      str(dang_dung or ""))
+        kq = thu_vien_giong.du_lieu(self._voices, str(dang_dung or ""))
+        for g in kq["cuaToi"] + kq["coSan"]:
+            g["macDinh"] = g["id"] == self._tuy_chon.get("giong_mac_dinh")
+        return kq
 
     # ------------------------------------------------------------ soát văn bản
 
@@ -1838,6 +1843,84 @@ class ApiMoi(Api):
             return {"thanhCong": True, "id": g_id, "daNgonNgu": bool(da_ngon_ngu), "ngonNgu": str(ngon_ngu or "vi")}
         except Exception as e:
             return {"thanhCong": False, "loi": str(e)}
+
+    def moi_doi_ten_giong(self, g_id, ten):
+        """Đổi tên HIỂN THỊ của một giọng riêng. Mã giọng giữ nguyên nên hồ sơ
+        nào đang dùng giọng này không phải sửa gì."""
+        ten = " ".join(unicodedata.normalize("NFC", str(ten or "")).split())
+        if not ten:
+            return {"loi": "Tên giọng đang để trống. Hãy gõ một tên."}
+        if len(ten) > 60:
+            return {"loi": "Tên dài quá. Hãy rút gọn còn tối đa 60 chữ cái."}
+        if self._dang_nhan_ban:
+            # Engine giữ bản danh sách đọc từ lúc bắt đầu nhân bản rồi ghi đè cả
+            # tệp khi xong: đổi tên giữa chừng là bị ghi lùi về tên cũ.
+            return {"loi": "Máy đang nhân bản một giọng khác. Chờ xong rồi hãy đổi tên."}
+        try:
+            ds = engine.doc_ds_giong_rieng()
+            muc = next((g for g in ds if g["id"] == g_id), None)
+            if muc is None:
+                return {"loi": "Không tìm thấy giọng này trong máy nữa."}
+            khac = [g["ten"] for g in ds if g["id"] != g_id]
+            khac += [v["ten"] for v in self._voices if not v.get("rieng")]
+            if ten.casefold() in (str(t).casefold() for t in khac):
+                return {"loi": f"Đã có giọng tên “{ten}”. Hãy chọn tên khác."}
+            muc["ten"] = ten
+            engine.luu_ds_giong_rieng(ds)
+        except Exception as e:
+            nhat_ky.ghi_loi("đổi tên giọng riêng", e)
+            return {"loi": "Chưa lưu được tên mới. Hãy thử lại."}
+        # Dựng lại đúng một mục, KHÔNG gọi _nap_giong: hàm ấy chờ mô hình.
+        for i, v in enumerate(self._voices):
+            if v["id"] == g_id:
+                self._voices[i] = {**v, **du_lieu.danh_sach_giong(
+                    [{"id": g_id, "ten": ten, "ngon_ngu": v.get("ngon_ngu", "vi"),
+                      "da_ngon_ngu": v.get("da_ngon_ngu", False)}])[0]}
+        return {"thanhCong": True, "ten": ten}
+
+    def moi_luu_ban_sao_mau(self, g_id):
+        """Chép tệp mẫu của một giọng riêng ra chỗ người dùng chọn."""
+        muc = next((g for g in engine.doc_ds_giong_rieng() if g["id"] == g_id), None)
+        nguon = Path(muc["file"]) if muc else None
+        if nguon is None or not nguon.is_file():
+            return {"loi": "Không tìm thấy tệp mẫu của giọng này trên máy."}
+        ten = re.sub(r'[\\/:*?"<>|]+', " ", muc["ten"]).strip(" .") or "giong"
+        chon = self._window.create_file_dialog(
+            DIALOG_SAVE, save_filename=f"{ten}.wav",
+            file_types=("Tệp âm thanh (*.wav)",))
+        if not chon:
+            return {"huy": True}
+        dich = Path(chon if isinstance(chon, str) else chon[0])
+        try:
+            if dich.resolve() != nguon.resolve():
+                shutil.copyfile(nguon, dich)
+        except OSError as e:
+            nhat_ky.ghi_loi("lưu bản sao tệp mẫu", e)
+            return {"loi": "Chưa ghi được tệp vào chỗ vừa chọn. Hãy chọn thư mục khác."}
+        return {"thanhCong": True, "ten": dich.name, "thuMuc": str(dich.parent)}
+
+    def moi_dat_giong_mac_dinh(self, g_id):
+        """Giọng cho các hồ sơ TẠO MỚI. Mã rỗng là bỏ chọn."""
+        g_id = str(g_id or "")
+        if g_id and not any(v["id"] == g_id for v in self._voices):
+            return {"loi": "Không tìm thấy giọng này trong máy nữa."}
+        self._tuy_chon["giong_mac_dinh"] = g_id
+        he_thong.luu_tuy_chon(self._tuy_chon)
+        return {"thanhCong": True}
+
+    def xoa_giong(self, ma):
+        if self._dang_nhan_ban:
+            return {"loi": "Máy đang nhân bản một giọng khác. Chờ xong rồi hãy xoá."}
+        kq = super().xoa_giong(ma)
+        # _nap_giong phải chờ mô hình; mô hình chưa sẵn thì nó giữ danh sách cũ,
+        # và giọng vừa xoá còn nằm lại như thể chưa xoá.
+        self._voices = [v for v in self._voices if v["id"] != ma]
+        # Mã rieng_00N được cấp lại cho giọng nhân bản sau, nên không được để
+        # mã cũ nằm lại: giọng mới sẽ thành mặc định mà không ai chọn.
+        if self._tuy_chon.get("giong_mac_dinh") == ma:
+            self._tuy_chon["giong_mac_dinh"] = ""
+            he_thong.luu_tuy_chon(self._tuy_chon)
+        return kq
 
     def moi_phan_tich_file_am_thanh(self, duong_dan):
         """Phân tích chất lượng âm thanh, SNR, VAD, Golden Window và waveform peaks cho Studio."""
