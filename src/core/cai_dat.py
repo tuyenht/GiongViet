@@ -12,6 +12,7 @@ engine vẫn dùng chúng, nhưng trước giờ muốn đổi thì phải mở 
 Notepad.
 """
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -159,9 +160,9 @@ def khac_mac_dinh(cfg: dict, loai_ho_so: str) -> list:
     # Tệp RỖNG có thật: đưa đường dẫn không tồn tại thì engine lùi về đúng cấu
     # hình đang dùng, so với chính nó là không bao giờ thấy khác.
     with tempfile.TemporaryDirectory() as tam:
-        rong = Path(tam) / "rong.ini"
-        rong.write_text("", encoding="utf-8")
-        goc = engine.doc_cau_hinh(rong)
+        tay_cam, rong = tempfile.mkstemp(suffix=".ini", dir=tam)
+        os.close(tay_cam)
+        goc = engine.doc_cau_hinh(Path(rong))
     cho_phep = set(ho_so.khoa_cua(loai_ho_so))
 
     def bang(c):
