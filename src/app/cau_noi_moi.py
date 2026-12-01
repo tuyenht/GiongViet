@@ -30,8 +30,11 @@ import webview
 import DocCongDuc as engine
 
 from giaodien import cai_dat, du_lieu, he_thong, nhat_ky, thu_vien_giong, tu_dien
-from giaodien_moi import (am_thanh_loc, cach_doc, ho_so_v2, khoa_du_lieu, luu_tep,
+from giaodien_moi import (am_thanh_loc, ho_so_v2, khoa_du_lieu, luu_tep,
                           so_dien_thoai, soat_moi, xuat_moi)
+# Gọi thẳng src.app: tệp này không có trong danh sách --hidden-import, mà
+# PyInstaller chỉ tự lần ra được theo tên thật, không theo tên gói cầu bắc.
+from src.app import cach_doc
 from giaodien.cau_noi import Api
 from giaodien.du_lieu import _chia_tu
 
