@@ -53,16 +53,20 @@ function veManTuDien(S, D) {
    ruột bảng để ô tìm không mất con trỏ). */
 function veBangTuDien(S, D) {
   const muc = D.muc || [];
+  // Bảng cả nghìn dòng vẽ lại mỗi lần bấm là ì máy; phần sau tìm bằng ô tìm.
+  const ve = muc.slice(0, 500);
   const daXoa = S.tuDienTim ? [] : (D.dsDaXoa || []);
   return `<div class="soat__hang soat__hang--dau">
       <span class="tudien__c1">Từ trong văn bản</span>
       <span class="tudien__c2">Đọc thành</span>
       <span class="tudien__c3">Hành động</span>
     </div>
-    ${muc.length ? muc.map((m) => veHangTu(m, S)).join('')
+    ${muc.length ? ve.map((m) => veHangTu(m, S)).join('')
       : `<div class="giongkho__trong">${
           S.tuDienTim ? 'Không tìm thấy mục nào khớp.'
                       : 'Từ điển đang trống. Bấm “Thêm từ” để dạy máy đọc.'}</div>`}
+    ${muc.length > ve.length ? `<div class="giongkho__trong">Còn ${
+      muc.length - ve.length} mục nữa. Gõ vào ô tìm để thấy.</div>` : ''}
     ${daXoa.length ? `<div class="tudien__daxoa">Mục có sẵn đã xoá (${daXoa.length})</div>
       ${daXoa.map((m) => `<div class="soat__hang tudien__hang">
         <span class="tudien__c1">${esc(m.tu)}</span>

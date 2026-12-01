@@ -189,6 +189,15 @@ kq = a.moi_nghe_cau("ủy ban")
 ok(kq and kq.get("ma") == a._cfg.get("vieneu_voice_id")
    and a._bo_nghe_thu.da_phat[-1][1] == "ủy ban",
    "phát được thì trả mã giọng để giao diện biết cái gì đang kêu")
+# Trong lúc lượt A còn chờ bộ đọc ngừng, người dùng bấm sang từ B.
+goc_tam_dung = a._bo_doc.tam_dung
+def _chen():
+    a._bo_doc.tam_dung = goc_tam_dung
+    a.moi_nghe_cau("từ B")
+a._bo_doc.tam_dung = _chen
+a.moi_nghe_cau("từ A")
+ok(a._bo_nghe_thu.da_phat[-1][1] == "từ B", "bấm sang từ khác thì không nghe nhầm từ cũ",
+   a._bo_nghe_thu.da_phat[-1][1])
 a._bo_mo_hinh.san_sang = False
 n, t = len(a._bo_nghe_thu.da_phat), a._bo_doc.so_tam_dung
 kq = a.moi_nghe_cau("ủy ban")

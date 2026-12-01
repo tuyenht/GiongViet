@@ -182,6 +182,45 @@ for viec, ds in (("them", ("UBNDX", "ủy ban")), ("sua", ("UBNDX", "ủy ban x�
        a._bo_doc.index)
     ok(a.goi[-1].get("state") == "tam_dung", f"{viec}: giao diện nhận tam_dung")
 
+print("=== 6. Đang nghỉ sau mẩu cuối ===")
+a = van_ban()
+a.dang_doc_gia(len(a._playlist))
+kq = a.moi_dat_cai_dat("bo_markdown", not a._cfg["bo_markdown"])
+ok(kq.get("docDaDung") == "tam_dung" and a._bo_doc.index == len(a._playlist) - 1,
+   "không hứa đọc tiếp rồi quay về đầu bài", a._bo_doc.index)
+
+print("=== 7. Hai lượt đổi chồng nhau (mỗi lời gọi một luồng) ===")
+a = van_ban()
+i = max(k for k, d in enumerate(a._doan_cua_mau) if d == 5)
+a.dang_doc_gia(i)
+goc_dung, da_vao = a._dung_playlist, threading.Event()
+
+
+def cham(*x, **k):
+    # Lượt đầu nằm lại đúng lúc chỗ đọc vừa bị đặt về 0; lượt sau về đích SAU CÙNG.
+    if not da_vao.is_set():
+        da_vao.set()
+        mo.wait(1.5)
+    else:
+        t1.join(1)
+    return goc_dung(*x, **k)
+
+
+mo = threading.Event()
+a._dung_playlist = cham
+t1 = threading.Thread(target=a._dung_lai_playlist_moi, daemon=True)
+t1.start()
+ok(da_vao.wait(5), "mồi: lượt đầu đang dở dang")
+t2 = threading.Thread(target=a._dung_lai_playlist_moi, daemon=True)
+t2.start()
+t2.join(0.5)
+mo.set()
+t1.join(5)
+t2.join(5)
+ok(a._doan_cua_mau[a._bo_doc.index] == 5, "chồng lượt vẫn giữ chỗ đang đọc",
+   a._doan_cua_mau[a._bo_doc.index])
+ok(a.goi[-1].get("state") == "tam_dung", "giao diện vẫn nhận tam_dung cuối cùng")
+
 shutil.rmtree(TAM, ignore_errors=True)
 print("\n" + ("ĐỎ — %d chỗ lệch" % len(_lech) if _lech else "XANH — khớp hết"))
 sys.exit(1 if _lech else 0)

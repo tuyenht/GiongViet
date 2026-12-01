@@ -2480,10 +2480,13 @@ function veLopNoi() {
               /* Python vừa tự dựng lại bài đang mở theo từ điển mới và GIỮ chỗ
                  đang đọc. Ép gửi lại cả bài ở đây là kéo họ về đoạn 1; chỉ gửi
                  khi Python chưa giữ đúng bài này. */
+              const guiLai = vanTayTaiLieu() !== vanTayDaGui;
               await guiDoanSangPython();
               duLieuSoat = await api('moi_soat');
               dat({ ...S, dayTuOpen: null });
-              moBao(`Đã dạy máy đọc “${tu}” thành “${doc}”.${loiDaDungDoc(kq)}`,
+              // Phải gửi lại cả bài thì không còn chỗ dở để mà "đọc tiếp".
+              moBao(`Đã dạy máy đọc “${tu}” thành “${doc}”.${
+                loiDaDungDoc(guiLai && kq.docDaDung ? { docDaDung: 'dung' } : kq)}`,
                     'Từ điển phát âm');
             } else {
               moBao('Chưa thêm được vào từ điển.');
@@ -3942,7 +3945,9 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'oTuMoi' || e.target.id === 'oDocMoi') {
     // Giữ chữ đang gõ vào S nhưng KHÔNG vẽ lại: vẽ lại là ô input thành node
     // mới, mất tiêu điểm và người dùng gõ được đúng một chữ.
-    S.tuDienSua = { ...(S.tuDienSua || {}),
+    const oLoi = $('.tudien__loi');
+    if (oLoi && oLoi.remove) oLoi.remove();
+    S.tuDienSua = { ...(S.tuDienSua || {}), loi: '',
                     [e.target.id === 'oTuMoi' ? 'tu' : 'doc']: e.target.value };
     return;
   }
@@ -4487,6 +4492,9 @@ document.addEventListener('keydown', (e) => {
     moBao(`Tốc độ đọc: ${tocDoMoi >= 0 ? '+' : ''}${tocDoMoi}%`, 'Tốc độ giọng đọc');
     return;
   }
+  // Đứng ở công tắc gạt thì phím cách là gạt công tắc, không phải nghe bài.
+  if (e.key === ' ' && e.target && e.target.closest
+      && e.target.closest('[role=switch]')) return;
   if (e.key === ' ') {
     e.preventDefault();
     if (S.view === 'dang_doc') return LENH['Tạm dừng']();
@@ -5644,14 +5652,27 @@ async function timTuDien(chu) {
 }
 
 /** Thêm / sửa / xoá một mục. Python ghi từ điển rồi trả bảng đã cập nhật. */
+let dangSuaTuDien = false;
+
 async function suaTuDien(viec, tu, doc, tuCu) {
+  if (dangSuaTuDien) return;              // bấm đúp: lượt trước còn đang ghi
+  dangSuaTuDien = true;
+  try { await ghiTuDien(viec, tu, doc, tuCu); } finally { dangSuaTuDien = false; }
+}
+
+async function ghiTuDien(viec, tu, doc, tuCu) {
   dungNgheThu();
+  // Ghi có thể mất vài giây, người dùng kịp mở ô sửa từ khác: chỉ được đóng
+  // hay báo lỗi vào ĐÚNG ô đã gửi đi.
+  const oDaGui = S.tuDienSua;
+  const cungO = () => S.tuDienSua && oDaGui && S.tuDienSua.tuCu === oDaGui.tuCu
+    && S.tuDienSua.tu === oDaGui.tu && S.tuDienSua.doc === oDaGui.doc;
   const tim = S.tuDienTim || '';
   const kq = await api('moi_sua_tu_dien', viec, tu, doc || '', tuCu || '', tim);
   if (!kq || kq.loi) {
     const loi = (kq && kq.loi) || 'Chưa lưu được. Hãy kiểm lại chữ và cách đọc.';
     // Lỗi nằm ngay dưới ô đang gõ và ở lại đó, không trôi đi sau vài giây.
-    if (viec !== 'xoa' && S.tuDienSua) {
+    if (viec !== 'xoa' && cungO()) {
       return dat({ ...S, tuDienSua: { ...S.tuDienSua, loi } });
     }
     moBao(loi, 'Từ điển phát âm', 0);
@@ -5659,8 +5680,10 @@ async function suaTuDien(viec, tu, doc, tuCu) {
   }
   duLieuTuDien = kq;
   // Xoá một dòng thì không được vứt luôn mục khác đang gõ dở ở ô phía trên.
-  const giuForm = viec === 'xoa' && S.tuDienSua && S.tuDienSua.tuCu !== tu;
+  const giuForm = viec === 'xoa' ? S.tuDienSua && S.tuDienSua.tuCu !== tu : !cungO();
   dat({ ...S, tuDienSua: giuForm ? S.tuDienSua : null });
+  // Đã gõ ô tìm sang chữ khác trong lúc chờ: lọc lại theo chữ đang thấy.
+  if ((S.tuDienTim || '') !== tim) timTuDien(S.tuDienTim || '');
   const anDi = viec !== 'xoa' && tim && !(kq.muc || []).some((m) => m.tu === tu);
   moBao((viec === 'xoa' ? `Đã xoá “${tu}” khỏi từ điển.`
          : kq.docCu ? `“${tu}” đã có sẵn, đã đổi cách đọc từ “${kq.docCu}” thành “${doc}”.`

@@ -20,6 +20,7 @@ import io
 import re
 import statistics
 import tempfile
+import functools
 import threading
 import time
 import urllib.request
@@ -161,6 +162,20 @@ def khoa_so_thuc():
     return ket
 
 
+# Mỗi lời gọi từ giao diện chạy trên một luồng riêng. Bấm − / + liên tiếp thì
+# lượt sau chụp chỗ đang đọc đúng lúc lượt trước vừa đặt nó về 0, và người dùng
+# mất chỗ. Cho các lượt dựng lại xếp hàng.
+_KHOA_DUNG_LAI = threading.RLock()
+
+
+def _tung_luot_mot(ham):
+    @functools.wraps(ham)
+    def boc(*a, **k):
+        with _KHOA_DUNG_LAI:
+            return ham(*a, **k)
+    return boc
+
+
 class ApiMoi(Api):
     def __init__(self, vung_lam_viec=(0, 0, 1280, 800)):
         # CỐ Ý KHÔNG khoá đường ghi ở đây nữa (2026-08-13).
@@ -208,6 +223,7 @@ class ApiMoi(Api):
 
     # ------------------------------------------------------------ nạp nội dung
 
+    @_tung_luot_mot
     def _dung_lai_playlist_moi(self):
         """Dựng lại playlist theo loại tài liệu đang mở, giữ nguyên nội dung.
 
@@ -286,8 +302,9 @@ class ApiMoi(Api):
 
     def _cho_dang_doc(self):
         """(số đoạn, vị trí ký tự trong đoạn) của mẩu đang đọc, hoặc None."""
-        i = self._bo_doc.index
-        if self._nghe_rieng or not 0 <= i < len(self._doan_cua_mau):
+        # Nghỉ sau mẩu CUỐI thì index đã bằng độ dài playlist: vẫn là chỗ cuối bài.
+        i = min(self._bo_doc.index, len(self._doan_cua_mau) - 1)
+        if self._nghe_rieng or i < 0:
             return None
         return self._doan_cua_mau[i], int(self._playlist[i].get("tu") or 0)
 
@@ -702,9 +719,16 @@ class ApiMoi(Api):
         if not self._bo_mo_hinh.san_sang:
             return {"loi": "Giọng đọc đang được chuẩn bị, bạn chờ vài giây rồi bấm lại."}
         ma = self._cfg.get("vieneu_voice_id", "")
+        # tam_dung() có thể chờ tới 2 giây. Trong lúc ấy người dùng đã bấm từ
+        # khác hoặc bấm Dừng thì lượt này không được cất tiếng nữa.
+        self._luot_nghe_cau += 1
+        luot = self._luot_nghe_cau
         self._bo_doc.tam_dung()
-        self._bo_nghe_thu.phat(self._cfg, ma, str(cau), self._loc_am)
+        if luot == self._luot_nghe_cau:
+            self._bo_nghe_thu.phat(self._cfg, ma, str(cau), self._loc_am)
         return {"ma": ma}
+
+    _luot_nghe_cau = 0
 
     def _nghe_thu(self, ma):
         """Nghe thử mẫu giọng với đầy đủ bộ lọc âm thanh đang thiết lập."""
@@ -791,6 +815,7 @@ class ApiMoi(Api):
         để-dừng nên cần đúng một lời gọi. KHÔNG phải nguồn phát mới - vẫn là
         BoNgheThu đã có, chỉ gọi hàm dung() sẵn có của nó.
         """
+        self._luot_nghe_cau += 1
         self._bo_nghe_thu.dung()
         return None
 

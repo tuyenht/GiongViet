@@ -1592,6 +1592,34 @@ console.log('\n--- Cài đặt và Từ điển: bấm thật, xem màn hình n�
   await nhuong();
   ok(chay('S.man') === 'tudien' && !!chay('S.tuDienSua'), 'lối từ màn Soát vào thẳng ô thêm từ');
 
+  let ghi = null;
+  py({ moi_sua_tu_dien: () => new Promise((r) => { ghi = r; }) }); await moMan();
+  chay("S.tuDienSua = { tuCu: '', tu: 'A', doc: 'a' }");
+  chay("suaTuDien('them', 'A', 'a', '')");
+  chay("suaTuDien('them', 'A', 'a', '')");
+  ok(soLan('moi_sua_tu_dien') === 1, 'bấm đúp Lưu chỉ ghi một lần');
+  chay("S.tuDienSua = { tuCu: 'ABC', tu: 'ABC', doc: 'đang gõ dở' }; S.tuDienTim = 'abc'");
+  ghi(B());
+  await nhuong();
+  ok(chay('S.tuDienSua && S.tuDienSua.doc') === 'đang gõ dở',
+     'lưu xong muộn không đóng mất ô của từ khác');
+  ok(pyDaGoi.some((g) => g[0] === 'moi_tu_dien' && g[1] === 'abc'),
+     'lưu xong muộn thì bảng lọc lại theo chữ đang thấy');
+  chay("S.man = 'caidat'; S.view = 'san_sang'");
+  {
+    let chan = false;
+    const nut = { closest: (s) => (s === '[role=switch]' ? {} : null), tagName: 'BUTTON' };
+    ctx.document.activeElement = nut;
+    batSuKien.keydown({ key: ' ', target: nut, preventDefault() { chan = true; } });
+    ok(!chan && chay('S.view') === 'san_sang', 'phím cách ở công tắc không bị cướp thành Nghe');
+  }
+  chay("S.tuDienSua = { tuCu: '', tu: '', doc: '', loi: 'x' }");
+  batSuKien.input({ target: { id: 'oDocMoi', value: 'y' } });
+  ok(!chay('S.tuDienSua.loi'), 'gõ sửa rồi thì lỗi cũ thôi hiện');
+  ok((chay(`veBangTuDien({}, { muc: Array.from({ length: 600 }, (_, i) =>
+      ({ tu: 'T' + i, doc: 'x' })) })`).match(/data-tudienxoa/g) || []).length === 500,
+     'bảng rất dài chỉ vẽ một phần');
+
   const nhap = { ten: 'a.csv', muc: [
     { dong: 1, tu: 'N1', doc: 'một', docCu: '', lyDo: '', trangThai: 'moi' },
     { dong: 2, tu: 'ABC', doc: 'khác', docCu: 'a bê xê', lyDo: '', trangThai: 'trung' },
