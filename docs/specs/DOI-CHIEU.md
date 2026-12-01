@@ -2,6 +2,28 @@
 
 *Lập 17/8/2026 · audit lại 19/8/2026. Bước 2 của việc bàn giao: **chỉ báo cáo, chưa sửa dòng code nào**.*
 
+> **SOÁT LẠI 2/12/2026 — đọc khối này trước, phần dưới là ảnh chụp ngày 19/8.**
+> Cột *Trạng thái* trong các bảng dưới gần như không được điền sau 20/8, trong khi mã
+> đã đổi rất nhiều (màn Văn bản ghép đã có, dải tab đã bỏ, đọc `.xlsx` đã có…). Cả 233
+> dòng đã được đối chiếu lại với mã hiện tại **bằng đọc mã, không chạy chương trình**:
+>
+> | Màn | Xong | Một phần | Còn | Không rõ |
+> |---|---|---|---|---|
+> | Màn hình chính (70) | 32 | 13 | 24 | 1 |
+> | Soát văn bản (21) | 1 | 2 | 18 | 0 |
+> | Thư viện giọng (38) | 2 | 11 | 25 | 0 |
+> | Xuất file âm thanh (18) | 2 | 0 | 16 | 0 |
+> | Văn bản ghép (45) | 15 | 23 | 7 | 0 |
+> | Từ điển phát âm (20) | 4 | 1 | 15 | 0 |
+> | Cài đặt (21) | 5 | 2 | 14 | 0 |
+> | **Tổng (233)** | **61** | **52** | **119** | **1** |
+>
+> Mức **chặn**: 15 dòng → 7 xong · 8 một phần (đều ở Văn bản ghép) · 0 còn nguyên.
+> Trạng thái từng dòng kèm tệp:dòng hiện tại nằm ở
+> `docs/plans/xu-ly-doi-chieu/soat-lai-261202/` (ba tệp). Thứ tự việc còn lại nằm ở đầu
+> `docs/plans/xu-ly-doi-chieu/ke-hoach.md`. Số dòng và đường dẫn trong các bảng dưới
+> (`ui-moi/`, `giaodien_moi/`, `giaodien/`, `kiem/`) là tên CŨ — đừng tin, tìm theo nội dung.
+
 > **Vòng audit 19/8.** Chủ dự án yêu cầu bám sát bản thiết kế mới nhất trong
 > `design_handoff_giongdoc/designs/`. Đã làm bốn việc:
 > 1. Kiểm md5 bảy tệp thiết kế — **không đổi một byte** so với bản dùng để lập kiểm kê.

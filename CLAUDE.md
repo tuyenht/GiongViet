@@ -64,12 +64,12 @@ src/app/               TẦNG ỨNG DỤNG — 10 tệp, toàn bộ là mã ch�
 src/web/               giao diện — 18 tệp (11 .js · 5 .css · 2 .html)
                        (trước là ui-moi/)
 
-tests/                 TOÀN BỘ bộ kiểm và bài đo — 44 .py + 12 .mjs, không tệp
+tests/                 TOÀN BỘ bộ kiểm và bài đo — 50 .py + 13 .mjs, không tệp
                        nào vào bản đóng gói (trước là kiem/). Đường dẫn tính từ
                        vị trí tệp, KHÔNG viết cứng: kho đã lên GitHub, viết cứng
                        là ai tải về chỗ khác cũng vỡ hết.
   chay_tat_ca.py         chạy cả bộ VÀ đọc giùm kết quả cho đúng — xem §4, dòng
-                         "hai loại bài". Mặc định bỏ 7 bài chiếm màn hình.
+                         "hai loại bài". Mặc định bỏ 9 bài chiếm màn hình.
 
 giaodien/ · giaodien_moi/
                        mỗi thư mục CHỈ CÒN MỘT tệp __init__.py làm cầu bắc sang
@@ -189,9 +189,10 @@ có bài đỏ **ngoài** danh sách `DO_CO_CHU_Y` ở đầu `tests/chay_tat_ca
 mỗi mục trong danh sách ấy **bắt buộc kèm lý do**, không thì nó phình dần cho
 tới khi cổng vô nghĩa. Bỏ qua một lần: `git push --no-verify`.
 
-Cổng này **không kiểm bản `.exe`** — bảy bài chiếm màn hình bị bỏ qua,
+Cổng này **không kiểm bản `.exe`** — chín bài chiếm màn hình bị bỏ qua,
 nên vỡ được đóng gói mà cổng vẫn mở. Sau khi đổi thứ gì đụng đường chạy thì
-vẫn phải build rồi chạy `py tests/KiemBanExe.py`.
+vẫn phải build rồi chạy `py tests/KiemBanExe.py` (cửa sổ mở, thoát sạch) và
+`node tests/KiemBanExe_doc.mjs` (bấm Nghe trong bản `.exe` có ra tiếng thật).
 
 ## 7. Giao bản cho người khác
 

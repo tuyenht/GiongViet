@@ -2,6 +2,75 @@
 
 ---
 
+## TRẠNG THÁI HIỆN TẠI — soát lại 2/12/2026
+
+**Đọc khối này trước. Mọi thứ bên dưới là ghi chép của ngày 19/8 và đã lạc hậu nhiều chỗ**
+(ví dụ: màn Văn bản ghép "chưa tồn tại" — nay đã có; dải tab — nay đã bỏ; `DongGoi.bat`
+chưa vá — nay đã vá và bài canh đã xanh).
+
+### Đã đo trong phiên 2/12
+
+| Việc | Kết quả | Cách đo |
+|---|---|---|
+| Biên dịch Python + cú pháp 11 tệp JS | đạt | `py_compile`, `node --check` |
+| Bộ kiểm, bỏ 8 bài chiếm màn hình | 42/43 bài canh xanh; đỏ đã biết: `_soi.mjs` | `py tests/chay_tat_ca.py` |
+| Bản `.exe` (dựng 7/10 10:01, sau commit mã cuối 09:54) | đạt hết: cửa sổ mở, không ghi lỗi, thoát sạch, không sót `ffplay` | `py tests/KiemBanExe.py` |
+| Cửa sổ thật chạy từ mã nguồn: ba nút cửa sổ, tiếng ra loa, một nguồn phát | 88/88 phép đạt, không tệp dữ liệu thật nào bị ghi | `py tests/TuKiemGiaoDien.py` |
+| Bản `.exe` ĐỌC RA TIẾNG: mô hình nạp, 101 giọng, bấm Nghe có tiếng, một nguồn phát, Dừng là hết, thoát sạch | đạt hết | `node tests/KiemBanExe_doc.mjs` (bài mới 2/12, lái `.exe` qua cổng gỡ lỗi WebView2) |
+| Bản `.exe` có `openpyxl`, `docx`, `edge_tts` | có | mở kho PYZ trong `.exe` |
+| Bản giao `_giao\GiongViet` (dựng 10/11) | không mang `giongviet.db`, `congduc.txt`, `giong_rieng` | liệt kê thư mục |
+| 233 điểm lệch thiết kế | 61 xong · 52 một phần · 119 còn · 1 không rõ | đọc mã, **không chạy**; chi tiết ở `soat-lai-261202/` |
+
+L1, L2, L5, L6, L7 đã vá. L3 và L4: gốc rễ còn (hồ sơ không ôm chữ đã gõ; tài liệu khoá
+theo tên tệp trần), tác hại đã chặn — theo ghi chú 24/9 trong chính hai bài kiểm, phiên
+này không đo lại.
+
+### Việc còn lại, theo thứ tự đề nghị
+
+**A. Lỗi đang sống, người dùng gặp được — làm trước** (đều đã mở mã kiểm lại ngày 2/12):
+
+1. Thư viện giọng, lọc «Nữ» không khớp giọng nào: `laNu` trong `src/web/man-giong.js`
+   dùng `/\bnữ\b/i`; `\b` không hiểu chữ có dấu nên luôn sai (`node` trả `false` cho `'Nữ'`).
+   Python đã trả sẵn trường `gioi` — dùng nó thay cho đoán từ chữ.
+2. Văn bản ghép, ô «Cách đọc» của từng cột là nút giả: giá trị được ghi vào `cols[i].read`
+   nhưng không chỗ nào đọc lại khi ghép câu.
+3. Màn hình chính hứa «kéo thả tệp .txt, .docx, .rtf vào cửa sổ này» nhưng không có bộ
+   bắt kéo thả nào.
+4. Hộp Xuất in ước tính viết cứng «11,6 MB · 27 giây» dù Python đã tính số thật.
+5. Dải cảnh báo «âm thanh cũ» luôn nói «đoạn 4, 9 và 10» (viết cứng trong `tinh-huong.js`).
+6. Văn bản ghép: số đoạn đếm theo dòng trống, lúc đọc lại tách theo từng dòng — hai con
+   số lệch nhau.
+7. Cài đặt hiện nhóm «Chung» HAI lần (CD-01) — đã thấy trên bản `.exe` ngày 2/12: tiêu đề
+   các nhóm đọc ra là Chung · Dịch thuật… · Bộ nhớ đệm… · Chung · Cách đọc · Tệp · Máy và
+   phiên bản · Phím tắt.
+
+**B. Chưa quan sát trên màn hình, cần bấm thử rồi mới sửa** (suy từ mã):
+Soát văn bản giữ kết quả của tệp cũ khi đổi tệp/hồ sơ (SV-07, SV-10) và kẹt khi soát lỗi
+(SV-08) · Cài đặt: đổi công tắc làm tắt tiếng ngầm (CD-06) · Từ điển: nghe thử không dừng khi đóng màn, mất bộ lọc sau khi lưu (TD-03, TD-07)
+· bảng phím tắt ghi `Ctrl+0`, `F5` mà không có bộ nghe (CD-02).
+
+**C. Tính năng thiết kế đòi mà chưa làm** — 12 mục menu đang để mờ kèm lý do (thu âm
+tạo giọng, khoảng lặng 1 giây, toàn màn hình, kiểm tra cập nhật, gửi phản hồi, sáu lệnh
+sửa chữ chưa nối vào nút menu, thêm cách đọc cho từ đang chọn), cộng các dòng «CON» mức
+nặng trong `soat-lai-261202/`.
+
+**D. Lệch hình thức mức nhẹ** — phần lớn của 119 dòng còn lại; làm sau cùng, gom theo họ.
+
+**E. Việc thuộc hội đồng, chờ chủ dự án quyết:** gỡ ~1.800 dòng Tkinter chết trong
+`DocCongDuc.py` · hồ sơ có ôm nội dung đã gõ không (gốc L3) · đổi mô hình khoá tài liệu
+(gốc L4).
+
+### Hai điều cần nhớ khi làm tiếp
+
+- Sửa bất cứ gì trong `src/` là bản `.exe` và bản giao lạc hậu theo: phải build lại, chạy
+  `py tests/KiemBanExe.py`, rồi chạy `DongGoi_Giao.bat`.
+- Hai chỗ xoá (từ điển, giọng riêng) còn dùng `window.confirm`. Thư viện cửa sổ bật sẵn hộp
+  thoại mặc định (`AreDefaultScriptDialogsEnabled = True` trong pywebview) nên nó **có**
+  hiện — đọc từ mã thư viện, chưa bấm thử. Cái còn nợ là hình thức: hộp mặc định chữ nhỏ,
+  không theo bộ giao diện.
+
+---
+
 ## TRẠNG THÁI KHI ĐÓNG PHIÊN — 19/8/2026
 
 ### Chủ dự án đã chốt bốn câu
