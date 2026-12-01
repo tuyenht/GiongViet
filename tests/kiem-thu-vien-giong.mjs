@@ -300,6 +300,15 @@ console.log('--- Menu «⋯» và đổi tên ---');
   ok(ho().pop().giong === 'Trúc Ly', 'hồ sơ tạo mới nhận giọng mặc định', ho().pop().giong);
 }
 
+{
+  await dungCanh();
+  const ngoai = KHO.coSan.find((g) => (g.ngonNgu || 'vi') !== 'vi' && !g.daNgonNgu);
+  ok(!!ngoai, 'danh sách thật có giọng chỉ đọc ngoại ngữ');
+  bam('[data-menugiong]', { menugiong: ngoai && ngoai.id });
+  ok(/data-viecgiong="chitiet"/.test(HTML) && !/data-viecgiong="macdinh"/.test(HTML),
+    'giọng chỉ đọc ngoại ngữ không được mời làm mặc định cho hồ sơ mới');
+}
+
 console.log('--- Chọn giọng cho hồ sơ ---');
 {
   await dungCanh();

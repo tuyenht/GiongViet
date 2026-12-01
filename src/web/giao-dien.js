@@ -5729,6 +5729,7 @@ function chayViecGiong(viec) {
 
 async function luuTenGiong() {
   const h = S.hopTenGiong;
+  if (!h) return;
   const o = $('#tenGiongMoi');
   const ten = (o ? o.value : h.ten).trim();
   const kq = await api('moi_doi_ten_giong', h.id, ten);

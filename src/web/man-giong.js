@@ -335,7 +335,9 @@ function veMenuGiong(S, D) {
   if (!g) return '';
   const muc = [
     ...(g.rieng ? [['doiten', 'Đổi tên giọng…'], ['saochep', 'Lưu bản sao tệp mẫu…']] : []),
-    ['macdinh', g.macDinh ? 'Bỏ chọn làm giọng mặc định' : 'Đặt làm giọng mặc định cho hồ sơ mới'],
+    // Hồ sơ mới đọc tiếng Việt: giọng không đọc được tiếng Việt thì không mời chọn.
+    ...(g.macDinh || g.daNgonNgu || (g.ngonNgu || 'vi') === 'vi'
+      ? [['macdinh', g.macDinh ? 'Bỏ chọn làm giọng mặc định' : 'Đặt làm giọng mặc định cho hồ sơ mới']] : []),
     ['chitiet', 'Xem chi tiết giọng'],
   ];
   return `<div class="giongkho__chan-menu" data-dongmenugiong="1"></div>
