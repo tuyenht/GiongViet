@@ -47,7 +47,7 @@
 
 .congcu { height: 44px; flex: none; display: flex; align-items: center; gap: 2px;
           padding: 0 8px; }
-.congcu__ngan { width: 1px; height: 22px; margin: 0 10px; background: var(--stroke2); flex: none; }
+.congcu__ngan { width: 1px; height: 22px; margin: 0 6px; background: var(--stroke2); flex: none; }
 /* Ô bọc nút Thẻ cảm xúc, để bảng thẻ neo vào chính nút ấy. */
 .congcu__o { position: relative; display: flex; align-items: center; }
 .congcu__roi { position: absolute; top: 100%; left: 0; margin-top: 4px;
@@ -252,10 +252,11 @@
 .doc__tep svg { flex: none; color: var(--txt3); }
 .doc__tep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc__ngan { flex: none; width: 1px; height: 16px; margin: 0 10px; background: var(--stroke2); }
-.doc__thongke { flex: none; }
+.doc__thongke { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc__ghep { flex: none; height: 36px; min-width: 44px; padding: 0 8px; border: 0; background: transparent; }
 .doc__ghep .chip { display: inline-flex; align-items: center; gap: 4px; }
-.doc__goiy { min-width: 0; padding-left: 10px; overflow: hidden; text-overflow: ellipsis;
+/* Chật thì câu gợi ý co trước: tên tệp và số liệu cần hơn. */
+.doc__goiy { flex: 1 1 0; min-width: 0; text-align: right; padding-left: 10px; overflow: hidden; text-overflow: ellipsis;
              white-space: nowrap; }
 .doc__thongke { font-size: 12.5px; color: var(--txt2); font-variant-numeric: tabular-nums; }
 .doc__goiy { margin-left: auto; font-size: 12.5px; color: var(--txt3); }
