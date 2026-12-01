@@ -1454,5 +1454,167 @@ for (const cheDo of ['congduc', 'vanban']) {
 }
 tatPython();
 
+console.log('\n--- Cài đặt và Từ điển: bấm thật, xem màn hình nói gì ---');
+{
+  const bang = bangCaiDat('congduc');
+  const cache = () => ({ dungLuongMB: 0, soTep: 0, gioiHanMB: 150 });
+  const toast = () => chay('S.toast ? S.toast.ten : ""');
+  const soLan = (ten) => pyDaGoi.filter((g) => g[0] === ten).length;
+  const chon = (sel) => chay(`(() => { const x = S.hopTin; return x ? JSON.stringify(x) : ''; })()`);
+  // Bấm một nút của hộp hỏi bằng đúng đường của sản phẩm.
+  const traLoi = async (ma) => {
+    chay(`(() => { const x = hopHoiXong; hopHoiXong = null; dat({ ...S, hopTin: null }); x('${ma}'); })()`);
+    await nhuong();
+  };
+
+  // ------------------------------------------------ Cài đặt
+  let datLai = 0;
+  batPython({
+    moi_cai_dat: () => bang, moi_thong_tin_cache: cache,
+    moi_dat_cai_dat: () => ({ ...bang, docDaDung: 'tam_dung' }),
+    moi_xem_dat_lai: () => [{ khoa: 'a', nhan: 'Nghỉ giữa hai người', cu: '2 giây', moi: '1 giây' }],
+    moi_dat_lai_cai_dat: () => { datLai++; return bang; },
+  });
+  await chay('moManCaiDat()');
+  await nhuong();
+  ok((HTML.match(/class="caidat__ten">Chung</g) || []).length === 1, 'Cài đặt chỉ có MỘT nhóm Chung');
+  ok(!co('Tệp danh sách'), 'Cài đặt không còn ô Tệp danh sách chỉ sai chỗ');
+  ok(co('role="switch"') && co('aria-checked='), 'công tắc là công tắc gạt, đọc được bằng máy đọc màn hình');
+  for (const ma of [...HTML.matchAll(/data-cdnhom="([^"]+)"/g)].map((m) => m[1])) {
+    ok(co(`id="cdnhom_${ma}"`), `mục lục: ${ma} trỏ tới nhóm có thật`);
+  }
+  bam('[data-cdcongtac]', { cdcongtac: 'doc_so_thu_tu', cdbat: '1' });
+  await nhuong();
+  ok(/tạm dừng đọc/.test(toast()), 'đổi thiết lập làm tiếng ngừng thì phải NÓI RA', toast());
+
+  chay("S.theme = 'toi'; S.zoom = 150");
+  bam('[data-cddatlai]');
+  await nhuong();
+  ok(datLai === 0, 'đặt lại mặc định: chưa hỏi xong thì chưa đụng gì');
+  ok(/Nghỉ giữa hai người/.test(chon()) && /150% → 100%/.test(chon()),
+     'hộp hỏi kê đúng từng mục sẽ đổi');
+  await traLoi('huy');
+  ok(datLai === 0 && chay('S.theme') === 'toi', 'chọn giữ lại thì không có gì đổi');
+  bam('[data-cddatlai]');
+  await nhuong();
+  await traLoi('datlai');
+  await nhuong();
+  ok(datLai === 1 && chay('S.theme') === 'sang' && chay('S.zoom') === 100,
+     'đồng ý thì đặt lại thật cả hai phía');
+
+  chay('S.zoom = 150');
+  chay("S.man = 'chinh'");
+  goPhim(1, '0', { ctrlKey: true });
+  ok(chay('S.zoom') === 100, 'Ctrl+0 đưa cỡ chữ về 100%', chay('S.zoom'));
+  ok(chay('CO_CHU_CHON.every(([v]) => v >= 80 && v <= 200)'),
+     'cỡ chữ bày trong Cài đặt nằm trong biên của Ctrl + và Ctrl −');
+
+  // ------------------------------------------------ Từ điển
+  const B = (them = {}) => ({ muc: [{ tu: 'UBND', doc: 'uỷ ban', sanCo: true, daSua: false },
+                                    { tu: 'ABC', doc: 'a bê xê', sanCo: false, daSua: false }],
+    tong: 2, hienThi: 2, rieng: 1, dsDaXoa: [{ tu: 'TP', doc: 'thành phố' }], ...them });
+  let xong = null;
+  const py = (them = {}) => batPython({
+    moi_tu_dien: () => B(), moi_cai_dat: () => bang, moi_thong_tin_cache: cache,
+    moi_nghe_cau: () => new Promise((r) => { xong = r; }),
+    moi_dung_nghe_thu: () => true,
+    moi_sua_tu_dien: () => B(),
+    moi_khoi_phuc_tu_dien: () => B({ dsDaXoa: [] }),
+    ...them,
+  });
+  const moMan = async () => { chay("S.dangNgheThu = ''"); await chay('moManTuDien()'); await nhuong(); };
+
+  py(); await moMan();
+  bam('[data-tudiennghetu]', { tudiennghetu: 'ABC', tudiendoc: 'a bê xê' });
+  ok(!!chay('S.dangNgheThu'), 'bấm nghe thử: cờ đang nghe bật ngay, không đợi Python');
+  bam('[data-lenh]', { lenh: 'Đóng từ điển' });
+  ok(soLan('moi_dung_nghe_thu') === 1, 'đóng từ điển lúc đang nghe thử thì loa phải im');
+  xong({ ma: 'g1' });
+  await nhuong();
+  ok(soLan('moi_dung_nghe_thu') === 2 && !chay('S.dangNgheThu'),
+     'trả lời về muộn sau khi đã đóng: dừng luôn lượt phát thừa');
+
+  py(); await moMan();
+  bam('[data-tudiennghetu]', { tudiennghetu: 'ABC', tudiendoc: 'a bê xê' });
+  xong({ ma: 'g1' });
+  await nhuong();
+  ok(chay('S.dangNgheThu') === 'g1', 'cờ mang đúng mã giọng Python sẽ báo khi phát xong');
+  bam('[data-tudiennghetu]', { tudiennghetu: 'ABC', tudiendoc: 'a bê xê' });
+  ok(!chay('S.dangNgheThu') && soLan('moi_dung_nghe_thu') === 1, 'bấm lần nữa là dừng');
+
+  py({ moi_nghe_cau: () => ({ loi: 'Giọng đọc chưa nạp xong' }) }); await moMan();
+  bam('[data-tudiennghetu]', { tudiennghetu: 'ABC', tudiendoc: 'a bê xê' });
+  await nhuong();
+  ok(/chưa nạp xong/.test(toast()) && !chay('S.dangNgheThu'),
+     'giọng chưa sẵn sàng: nói ra chứ không im lặng');
+
+  py(); await moMan();
+  chay("S.tuDienTim = 'ubnd'");
+  chay("suaTuDien('them', 'XYZ', 'ích y dét', '')");
+  await nhuong();
+  ok((pyDaGoi.find((g) => g[0] === 'moi_sua_tu_dien') || [])[5] === 'ubnd',
+     'lưu một mục thì giữ chữ đang lọc');
+  ok(/đang lọc theo “ubnd”/.test(toast()), 'mục vừa lưu bị bộ lọc che thì nói ra', toast());
+
+  py({ moi_sua_tu_dien: () => ({ loi: 'Chữ không được có dấu =' }) }); await moMan();
+  bam('[data-tudienmoi]');
+  chay("suaTuDien('them', 'a=b', 'x', '')");
+  await nhuong();
+  ok(co('role="alert"') && co('Chữ không được có dấu ='), 'lỗi lưu hiện ngay trong khung đang gõ');
+
+  py(); await moMan();
+  bam('[data-tudienxoa]', { tudienxoa: 'ABC' });
+  ok(soLan('moi_sua_tu_dien') === 0 && /tự thêm/.test(chon()), 'xoá mục tự thêm: hỏi trước, nói đúng hậu quả');
+  await traLoi('huy');
+  ok(soLan('moi_sua_tu_dien') === 0, 'giữ lại thì không xoá');
+  bam('[data-tudienmoi]');
+  chay("S.tuDienSua = { tuCu: '', tu: 'ĐANG GÕ', doc: '' }");
+  bam('[data-tudienxoa]', { tudienxoa: 'UBND' });
+  ok(/khôi phục được/.test(chon()), 'xoá mục có sẵn: nói rõ lấy lại được');
+  await traLoi('xoa');
+  ok(soLan('moi_sua_tu_dien') === 1 && chay('S.tuDienSua && S.tuDienSua.tu') === 'ĐANG GÕ',
+     'xoá một dòng không vứt mục khác đang gõ dở');
+
+  py(); await moMan();
+  ok(co('data-tudienlay="TP"'), 'mục có sẵn đã xoá có nút Khôi phục');
+  bam('[data-tudienlay]', { tudienlay: 'TP' });
+  await nhuong();
+  ok(soLan('moi_khoi_phuc_tu_dien') === 1 && !co('data-tudienlay="TP"'), 'khôi phục gọi Python thật');
+
+  py(); await moMan();
+  chay("S.tuDienTim = 'ub'");
+  const cu = chay('duLieuTuDien');
+  await chay("timTuDien('u')");
+  ok(chay('duLieuTuDien') === cu, 'trả lời của lần gõ trước về muộn thì bỏ, không đè bảng mới');
+
+  chay("S.man = 'chinh'");
+  bam('[data-lenh]', { lenh: 'Từ điển phát âm' }, [['[data-tudienthem]', { tudienthem: '1' }]]);
+  await nhuong();
+  ok(chay('S.man') === 'tudien' && !!chay('S.tuDienSua'), 'lối từ màn Soát vào thẳng ô thêm từ');
+
+  const nhap = { ten: 'a.csv', muc: [
+    { dong: 1, tu: 'N1', doc: 'một', docCu: '', lyDo: '', trangThai: 'moi' },
+    { dong: 2, tu: 'ABC', doc: 'khác', docCu: 'a bê xê', lyDo: '', trangThai: 'trung' },
+    { dong: 3, tu: 'x=y', doc: 'z', docCu: '', lyDo: 'chữ có dấu =', trangThai: 'loi' }],
+    dem: { moi: 1, trung: 1, giong: 0, loi: 1 } };
+  py({ moi_chon_nhap_tu_dien: () => nhap, moi_nhap_tu_dien: () => B({ them: 1, doi: 0 }) });
+  await moMan();
+  bam('[data-tudiencsv]');
+  await nhuong();
+  ok(co('Nhập 1 mục') && co('chữ có dấu ='), 'nhập CSV: xem trước, nói rõ dòng nào bị bỏ và vì sao');
+  ok(soLan('moi_nhap_tu_dien') === 0, 'mới xem trước thì chưa ghi gì');
+  bam('[data-tudienghide]');
+  ok(co('Nhập 2 mục'), 'bật công tắc mới đổi mục đang có');
+  bam('[data-tudienghide]');
+  bam('[data-tudiennhap]');
+  bam('[data-tudiennhap]');
+  await nhuong();
+  ok(soLan('moi_nhap_tu_dien') === 1
+     && pyDaGoi.find((g) => g[0] === 'moi_nhap_tu_dien')[1] === false,
+     'bấm đúp chỉ nhập một lần, mặc định không ghi đè');
+  ok(chay('!S.tuDienNhap'), 'nhập xong quay về bảng');
+}
+tatPython();
+
 console.log(`\n${loi === 0 ? 'XANH — khớp hết' : `ĐỎ — ${loi} chỗ lệch`}`);
 process.exit(loi ? 1 : 0);

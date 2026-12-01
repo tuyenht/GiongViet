@@ -113,7 +113,7 @@ ok(a.moi_sua_tu_dien("them", "ABC", "").get("loi"), "thiếu cách đọc thì n
 for tu in engine.TUDIEN_MAC_DINH:
     if tu_dien.loi_muc(tu, "x"):
         ok(False, f"mục có sẵn bị từ chối oan: {tu}")
-# Bằng chứng phép chặn là cần: ghi thẳng một chữ có dấu = thì nạp lại ra chữ khác.
+# Bằng chứng phép chặn là cần: ghi thẳng một chữ mở đầu bằng ngoặc vuông thì nạp lại ra chữ khác.
 tep = TAM / "thu" / "tudien.ini"
 tep.parent.mkdir()
 engine.luu_tudien(tep, {**engine.TUDIEN_MAC_DINH, "[nhom]": "x", "ZZZ": "dét"})
@@ -161,7 +161,7 @@ ok(a._tudien == truoc, "xem trước KHÔNG ghi gì")
 ok(next(m for m in xem["muc"] if m["tu"] == "UBND")["docCu"] == "Ủy ban nhân dân",
    "mục trùng có kèm cách đọc đang dùng")
 for ngan in (";", "\t"):
-    xem = nhap("khac.csv", f"KXW{ngan}khu chế xuất, Hà Nội\nVN{ngan}vê en nờ\n".encode())
+    xem = nhap("khac.csv", f"KXW{ngan}khu chế xuất, Hà Nội\nVNX{ngan}vê en nờ\n".encode())
     ok(xem.get("dem", {}).get("moi") == 2 and "," in xem["muc"][0]["doc"],
        f"ngăn bằng {ngan!r}, dấu phẩy trong cách đọc còn nguyên")
 nhap("u8.csv", BANG.encode())

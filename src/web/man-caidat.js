@@ -11,8 +11,29 @@
 
 'use strict';
 
-const CO_CHU_CHON = [[70, 'Nhỏ'], [85, 'Hơi nhỏ'], [100, 'Vừa'],
+/* Cùng biên 80–200% với phím Ctrl + = và Ctrl + −: cho chọn 70% ở đây thì lần
+   bấm phím kế tiếp chữ tự nhảy về 80%. */
+const CO_CHU_CHON = [[80, 'Nhỏ'], [90, 'Hơi nhỏ'], [100, 'Vừa'],
                      [120, 'Hơi lớn'], [150, 'Lớn'], [200, 'Rất lớn']];
+
+/* Công tắc gạt. Nút thật (bàn phím bấm được) và có chữ Bật/Tắt bên cạnh: chỉ
+   màu thôi thì người mắt kém không biết đang bật hay tắt. */
+const veCongTac = (data, giaTri, bat, nhan, them = '') => `
+  <button class="congtac${bat ? ' bat' : ''}" role="switch" aria-checked="${bat ? 'true' : 'false'}"
+          aria-label="${esc(nhan)}" data-${data}="${esc(giaTri)}" ${them}
+    ><span class="congtac__ranh"><span class="congtac__num"></span></span>
+    <span class="congtac__chu">${bat ? 'Bật' : 'Tắt'}</span></button>`;
+
+/* Mục lục bên trái. Chỉ kê những nhóm CÓ THẬT trong trang. */
+function veMucLucCaiDat(D) {
+  const ds = [['giaodien', 'Chung'], ['dich', 'Dịch thuật'], ['dem', 'Bộ nhớ đệm'],
+              ...(D.nhom || []).map((n) => [n.ma, n.nhan]),
+              ...((D.phimTat || []).length ? [['phimtat', 'Phím tắt']] : [])];
+  return `<nav class="caidat__mucluc" aria-label="Các nhóm cài đặt">
+    ${ds.map(([ma, nhan]) => `<button class="nut caidat__muclucnut" data-cdnhom="${esc(ma)}"
+      >${esc(nhan)}</button>`).join('')}
+  </nav>`;
+}
 
 function veManCaiDat(S, D) {
   if (!D) {
@@ -22,15 +43,23 @@ function veManCaiDat(S, D) {
   return `<div class="tudien">
     <div class="giongkho__thanh">
       <span class="soat__nhan">Cài đặt</span>
-      <span class="soat__phu">Chỉ những thứ chương trình làm được thật</span>
-      <button class="nut" data-lenh="Đóng cài đặt">Xong</button>
     </div>
+    <div class="caidat__than">
+    ${veMucLucCaiDat(D)}
     <div class="caidat">
       ${veNhomGiaoDien(S)}
       ${veNhomDichThuat(S, D)}
       ${veNhomBoNhoCache(S, D)}
       ${(D.nhom || []).map(veNhomCaiDat).join('')}
       ${vePhimTat(D.phimTat || [])}
+    </div>
+    </div>
+    <div class="soat__chan tudien__chan">
+      <span>Thay đổi được lưu ngay.</span>
+      <span class="soat__chan__nut">
+        <button class="nut nut--vien tudien__nut" data-cddatlai="1">Đặt lại mặc định…</button>
+        <button class="nut nut--acc tudien__nut" data-lenh="Đóng cài đặt">Đóng</button>
+      </span>
     </div>
   </div>`;
 }
@@ -39,7 +68,7 @@ function veNhomBoNhoCache(S, D) {
   const cacheInfo = S.cacheInfo || { dungLuongMB: 0, soTep: 0, gioiHanMB: 150 };
   const thongBaoCache = S.thongBaoCache || '';
 
-  return `<div class="caidat__nhom">
+  return `<div class="caidat__nhom" id="cdnhom_dem">
     <div class="caidat__ten">Bộ nhớ đệm âm thanh (Cache)</div>
     <div class="caidat__mota">Lưu tạm âm thanh đã tổng hợp để nghe lại tức thì, không tốn thời gian và tài nguyên CPU</div>
     
@@ -61,7 +90,7 @@ function veNhomDichThuat(S, D) {
   const dongCo = cfg.dong_co_dich || 'neural';
   const testStatus = S.testApiStatus || {};
 
-  return `<div class="caidat__nhom">
+  return `<div class="caidat__nhom" id="cdnhom_dich">
     <div class="caidat__ten">Dịch thuật & Lồng tiếng 28 Ngôn ngữ</div>
     <div class="caidat__mota">Chọn công cụ dịch tự động & giọng đọc bản xứ Neural chuẩn quốc tế</div>
     
@@ -131,7 +160,7 @@ function veNhomDichThuat(S, D) {
 
 /* Nhóm này KHÔNG lấy từ Python: màu nền và cỡ chữ là chuyện của giao diện. */
 function veNhomGiaoDien(S) {
-  return `<div class="caidat__nhom">
+  return `<div class="caidat__nhom" id="cdnhom_giaodien">
     <div class="caidat__ten">Chung</div>
     <div class="caidat__mota">Màu nền và cỡ chữ</div>
     <div class="caidat__muc">
@@ -139,8 +168,8 @@ function veNhomGiaoDien(S) {
         <span class="caidat__goiy">Nền sáng dễ đọc ban ngày, nền tối đỡ chói buổi tối.</span>
       </div>
       <div class="caidat__dieu">
-        <button class="soat__chip${S.theme !== 'toi' ? ' mo' : ''}" data-cdtheme="sang">Sáng</button>
-        <button class="soat__chip${S.theme === 'toi' ? ' mo' : ''}" data-cdtheme="toi">Tối</button>
+        <button class="caidat__chip soat__chip${S.theme !== 'toi' ? ' mo' : ''}" data-cdtheme="sang">Sáng</button>
+        <button class="caidat__chip soat__chip${S.theme === 'toi' ? ' mo' : ''}" data-cdtheme="toi">Tối</button>
       </div>
     </div>
     <div class="caidat__muc">
@@ -149,7 +178,7 @@ function veNhomGiaoDien(S) {
       </div>
       <div class="caidat__dieu">
         ${CO_CHU_CHON.map(([v, n]) => `
-          <button class="soat__chip${(S.zoom || 100) === v ? ' mo' : ''}"
+          <button class="caidat__chip soat__chip${(S.zoom || 100) === v ? ' mo' : ''}"
                   data-cdzoom="${v}">${n} · ${v}%</button>`).join('')}
       </div>
     </div>
@@ -157,7 +186,7 @@ function veNhomGiaoDien(S) {
 }
 
 function veNhomCaiDat(n) {
-  return `<div class="caidat__nhom">
+  return `<div class="caidat__nhom" id="cdnhom_${esc(n.ma)}">
     <div class="caidat__ten">${esc(n.nhan)}</div>
     ${n.moTa ? `<div class="caidat__mota">${esc(n.moTa)}</div>` : ''}
     ${(n.muc || []).map(veMucCaiDat).join('')}
@@ -171,9 +200,7 @@ function veMucCaiDat(m) {
   if (m.kieu === 'congtac') {
     return `<div class="caidat__muc">${nhan}
       <div class="caidat__dieu">
-        <button class="soat__chip${m.bat ? ' mo' : ''}" data-cdcongtac="${esc(m.khoa)}"
-                data-cdbat="${m.bat ? '0' : '1'}"
-          >${m.bat ? '✓ Đang bật' : '× Đang tắt'}</button>
+        ${veCongTac('cdcongtac', m.khoa, !!m.bat, m.nhan, `data-cdbat="${m.bat ? '0' : '1'}"`)}
       </div></div>`;
   }
   /* SỐ chỉnh bằng hai nút − / + chứ không phải thanh trượt hay ô gõ. Người
@@ -217,13 +244,12 @@ function veMucCaiDat(m) {
       </div></div>`;
   }
   if (m.kieu === 'duongdan') {
-    // Chỉ thư mục xuất mới đổi được; tệp danh sách thuộc chế độ công đức mà
-    // bản mới chưa có, nên hiện dạng chữ chứ không bày nút.
+    // Chỉ thư mục xuất mới đổi được; mục khác hiện dạng chữ, không bày nút.
     const doiDuoc = m.khoa === 'thu_muc_xuat';
     return `<div class="caidat__muc">${nhan}
       <div class="caidat__dieu">
         <span class="caidat__gt">${esc(m.giaTri || '')}</span>
-        ${doiDuoc ? '<button class="nut nut--vien" data-cdthumuc="1">Đổi…</button>' : ''}
+        ${doiDuoc ? '<button class="nut nut--vien" data-cdthumuc="1" style="min-height:44px">Đổi…</button>' : ''}
       </div></div>`;
   }
   return `<div class="caidat__muc">${nhan}
@@ -235,7 +261,7 @@ function veMucCaiDat(m) {
    Bày ô cho bấm vào rồi không đổi được thì thà in ra cho đọc. */
 function vePhimTat(ds) {
   if (!ds.length) return '';
-  return `<div class="caidat__nhom">
+  return `<div class="caidat__nhom" id="cdnhom_phimtat">
     <div class="caidat__ten">Phím tắt</div>
     <div class="caidat__mota">Chỉ để xem, chưa đổi được</div>
     ${ds.map((p) => `<div class="caidat__muc">
