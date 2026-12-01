@@ -30,6 +30,9 @@ TOI_DA_HO_SO = 50
 TOI_DA_TAB = 50
 TOI_DA_THE = 2000
 
+# Ký tự JSON. Vài chục mẫu ghép kèm lời dẫn dài vẫn chỉ cỡ trăm nghìn.
+TOI_DA_VAN_BAN_GHEP = 2_000_000
+
 # PHẢI khớp ba nơi: thanh trượt trong ui-moi/giao-dien.js (TRUOT), bộ lọc
 # giaodien_moi/am_thanh_loc.py, và bảng này. Trước đây lệch nhau và không ai
 # thấy: giao diện cho kéo Tốc độ tới +100 mà bảng này cắt về +50, nên nửa
@@ -85,7 +88,27 @@ def _lam_sach_ho_so(h) -> dict:
         "chinh": _lam_sach_chinh(h.get("chinh")),
         "tep": tep,
         "dangXem": _so_nguyen(h.get("dangXem"), 0, len(tep) - 1, 0),
+        "vanBanGhep": _lam_sach_van_ban_ghep(h.get("vanBanGhep")),
     }
+
+
+def _lam_sach_van_ban_ghep(d):
+    """Mẫu ghép của một hồ sơ: link bảng tính, khớp cột, lọc, bốn khối văn bản.
+
+    Giữ nguyên cấu trúc — giao diện tự bù chỗ thiếu khi nạp. Ở đây chỉ chặn thứ
+    không phải mẫu ghép và bản phình bất thường.
+    """
+    if not isinstance(d, dict) or not isinstance(d.get("maus"), list):
+        return None
+    maus = [m for m in d["maus"] if isinstance(m, dict)]
+    if not maus:
+        return None
+    try:
+        if len(json.dumps(d, ensure_ascii=False)) > TOI_DA_VAN_BAN_GHEP:
+            return None
+    except (TypeError, ValueError):
+        return None
+    return {**d, "maus": maus}
 
 
 def _lam_sach_the(the) -> dict:
@@ -152,7 +175,7 @@ def _lam_sach_loai_tep(loai) -> dict:
     """
     if not isinstance(loai, dict):
         return {}
-    return {_chu(t, 400): ("congduc" if v == "congduc" else "vanban")
+    return {_chu(t, 400): (v if v in ("congduc", "ghep") else "vanban")
             for t, v in list(loai.items())[:TOI_DA_HO_SO * TOI_DA_TAB]
             if isinstance(v, str)}
 

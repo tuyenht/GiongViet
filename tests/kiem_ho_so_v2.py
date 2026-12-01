@@ -118,5 +118,23 @@ ok('"hoso-v2.json"' in that, "ma nguon tro toi hoso-v2.json")
 ok('"hoso.json"' not in that, "ma nguon KHONG nhac toi hoso.json cua ban cu")
 
 shutil.rmtree(T, ignore_errors=True)
+print("--- Mẫu ghép của từng hồ sơ phải sống qua vòng lưu → đọc lại ---")
+from copy import deepcopy
+co = deepcopy(MAU)
+co["hoSo"][0]["vanBanGhep"] = {"mauHienTai": 0, "maus": [
+    {"id": "congduc", "srcVal": "D:/ds.xlsx", "T": {"mau": "{ten}."}}, "rác"]}
+co["hoSo"][1]["vanBanGhep"] = "không phải mẫu ghép"
+co["loaiTep"] = {"a.txt": "ghep", "b.txt": "congduc", "c.txt": "lạ"}
+d = H.lam_sach(json.loads(json.dumps(H.lam_sach(co))))
+vbg = d["hoSo"][0]["vanBanGhep"]
+ok(vbg and vbg["maus"][0]["srcVal"] == "D:/ds.xlsx", "link bảng tính còn nguyên")
+ok(vbg and vbg["maus"][0]["T"]["mau"] == "{ten}.", "mẫu câu còn nguyên")
+ok(vbg and len(vbg["maus"]) == 1, "phần tử không phải mẫu bị bỏ")
+ok(d["hoSo"][1]["vanBanGhep"] is None, "dữ liệu hỏng thành None, không ném lỗi")
+ok(d["loaiTep"] == {"a.txt": "ghep", "b.txt": "congduc", "c.txt": "vanban"},
+   "tab ghép mở lại vẫn là tab ghép", d["loaiTep"])
+co["hoSo"][0]["vanBanGhep"]["maus"][0]["T"]["mau"] = "x" * (H.TOI_DA_VAN_BAN_GHEP + 1)
+ok(H.lam_sach(co)["hoSo"][0]["vanBanGhep"] is None, "bản phình bất thường bị chặn")
+
 print(f"\n{'XANH — khớp hết' if loi == 0 else f'ĐỎ — {loi} chỗ lệch'}")
 sys.exit(1 if loi else 0)

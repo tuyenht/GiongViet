@@ -47,8 +47,9 @@ const helper = src.slice(iHelper, src.indexOf('function locDongTheoQuyTacVBG'));
 const ctx = { console, String, Array, Set, parseInt, Object };
 ctx.globalThis = ctx;
 createContext(ctx);
-runInContext(helper + layHam('locDongTheoQuyTacVBG') + layHam('ghepMotCauVBG')
-             + layHam('lanVaoDoanGhepVBG'), ctx);
+runInContext(readFileSync(join(DIR, '..', 'src', 'web', 'man-vanbanghep.js'), 'utf8'), ctx);
+runInContext(helper + layHam('locDongTheoQuyTacVBG') + layHam('ghepMotCauVBG'), ctx);
+const lanVao = (ds) => Array.from(runInContext(`vbgDoanDanhSach(__cur, ${ds}).map((d) => d.chu)`, ctx));
 
 let loi = 0;
 const ok = (dk, nhan, them = '') => {
@@ -77,7 +78,7 @@ const chayVoi = (rule) => {
   ctx.__cur = MAU_CUR();
   ctx.__cur.rule = rule;
   const ds = runInContext('locDongTheoQuyTacVBG(__cur)', ctx);
-  const doan = runInContext('lanVaoDoanGhepVBG([], __cur, locDongTheoQuyTacVBG(__cur))', ctx);
+  const doan = lanVao('locDongTheoQuyTacVBG(__cur)');
   return { ds, doan };
 };
 
@@ -121,14 +122,14 @@ ctx.__cur = MAU_CUR();
 ctx.__cur.on = { giua: true };
 ctx.__cur.T.giua = 'Nam mô A Di Đà Phật.';
 ctx.__cur.sauMoi = '2';
-const coGiua = runInContext('lanVaoDoanGhepVBG([], __cur, __cur.rows)', ctx);
+const coGiua = lanVao('__cur.rows');
 const soXen = coGiua.filter(d => d === 'Nam mô A Di Đà Phật.').length;
 ok(soXen === 2, 'chèn đúng số câu xen giữa (5 dòng, mỗi 2 dòng)', String(soXen));
 ok(coGiua[coGiua.length - 1] !== 'Nam mô A Di Đà Phật.',
    'không chèn câu xen sau dòng cuối');
 
 ctx.__cur.sauMoi = '0';
-const khongChia = runInContext('lanVaoDoanGhepVBG([], __cur, __cur.rows)', ctx);
+const khongChia = lanVao('__cur.rows');
 ok(khongChia.length === 5, 'N = 0 không làm vỡ và không chèn vô hạn',
    String(khongChia.length));
 

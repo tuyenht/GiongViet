@@ -1577,9 +1577,7 @@ async function capNhatNutCuaSo() {
 /* Phần GIỮA cửa sổ: màn chính, hoặc một màn phụ phủ lên. Cột trái và cột phải
    luôn còn đó — người lớn tuổi mà bị nhảy sang màn khác hẳn thì mất phương
    hướng, không biết đường quay lại. */
-let _vbgDangNap = false;
-let _vbgLanNapCuoi = 0;
-let _vbgNguonDaNap = '';
+let _vbgPhien = 0;
 
 /* ---- Ghép danh sách: dùng chung cho đường "Áp dụng" và đường đồng bộ ngầm ----
 
@@ -1595,50 +1593,110 @@ const _oCuaDongVBG = (cur, r, c) => {
   return String(v == null ? '' : v).trim();
 };
 
-function locDongTheoQuyTacVBG(cur) {
+/* `dem` nhận số dòng bị bỏ hay gộp, để màn hình nói đúng con số. */
+function locDongTheoQuyTacVBG(cur, dem) {
   let ds = (cur.rows && cur.rows.length) ? cur.rows.slice() : [];
   if (!ds.length || !cur.cols) return ds;
   const quy = cur.rule || {};
+  const d = dem || {};
+  const cotTien = cur.cols.filter(c => c.varName && c.read === 'Số tiền');
 
-  /* "Bỏ dòng thiếu" hiểu HẸP: chỉ bỏ dòng mà MỌI ô có biến đều rỗng. Ở buổi lễ,
-     bỏ sót một người chỉ vì họ không ghi địa chỉ là chuyện lớn hơn nhiều so với
-     một câu hơi cụt — mà câu cụt thì đã được dọn ở lanVaoDoanGhepVBG. */
+  /* "Bỏ dòng trống" hiểu HẸP: chỉ bỏ dòng mà MỌI ô dùng trong câu đều rỗng. Ở
+     buổi lễ, bỏ sót một người chỉ vì họ không ghi địa chỉ là chuyện lớn hơn
+     nhiều so với một câu hơi cụt — mà câu cụt thì đã được dọn ở ghepMotCauVBG. */
   if (quy.trong) {
-    const cotCoBien = cur.cols.filter(c => c.varName);
-    if (cotCoBien.length) {
-      ds = ds.filter(r => cotCoBien.some(c => _oCuaDongVBG(cur, r, c) !== ''));
-    }
+    const mau = (cur.T && cur.T.mau) || '';
+    const coBien = cur.cols.filter(c => c.varName);
+    const trongCau = coBien.filter(c => mau.includes(c.varName));
+    const dung = trongCau.length ? trongCau : coBien;
+    if (dung.length) ds = ds.filter(r => dung.some(c => _oCuaDongVBG(cur, r, c) !== ''));
+    d.thieu = cur.rows.length - ds.length;
   }
 
-  // "Gộp trùng": giữ lần xuất hiện đầu, so theo cột đã chọn (mặc định cột A).
+  /* Khoảng ngày. Dòng không có ngày, hay ngày không đọc được, thì không biết có
+     nằm trong khoảng hay không: để ra ngoài và ĐẾM, cho người dùng thấy mà sửa. */
+  const cotNgay = cur.cols.find(c => c.letter === quy.ngayCol);
+  if (cotNgay && (quy.tuNgay || quy.denNgay)) {
+    d.ngoaiNgay = d.khongNgay = 0;
+    ds = ds.filter(r => {
+      const n = vbgNgay(_oCuaDongVBG(cur, r, cotNgay));
+      if (!n) { d.khongNgay += 1; return false; }
+      const trong = (!quy.tuNgay || n >= quy.tuNgay) && (!quy.denNgay || n <= quy.denNgay);
+      if (!trong) d.ngoaiNgay += 1;
+      return trong;
+    });
+  }
+
+  /* "Gộp trùng": giữ lần gặp đầu, so theo cột đã chọn, CỘNG DỒN số tiền. Bản
+     trước ghi "cộng dồn" mà bỏ luôn số tiền của dòng sau: người góp hai lần bị
+     đọc thiếu. Ô tiền không phải con số ("2 chỉ vàng") thì không cộng được —
+     để dòng ấy đọc riêng, đừng nuốt mất. */
   if (quy.trung) {
     const cotTrung = cur.cols.find(c => c.letter === (quy.dupCol || 'A')) || cur.cols[0];
     if (cotTrung) {
-      const daCo = new Set();
-      ds = ds.filter(r => {
-        const k = _oCuaDongVBG(cur, r, cotTrung).toLowerCase();
-        if (!k) return true;
-        if (daCo.has(k)) return false;
-        daCo.add(k);
-        return true;
+      const truoc = ds.length;
+      const daCo = new Map();
+      const congDuoc = (r) => cotTien.every(c => {
+        const gt = _oCuaDongVBG(cur, r, c);
+        return gt === '' || vbgSoTien(gt) !== null;
       });
+      ds = ds.reduce((ra, r) => {
+        const k = _oCuaDongVBG(cur, r, cotTrung).toLowerCase();
+        if (!k || !congDuoc(r)) { ra.push(r); return ra; }
+        if (!daCo.has(k)) { daCo.set(k, ra.length); ra.push(r); return ra; }
+        if (cotTien.length) {
+          const goc = ra[daCo.get(k)];
+          // Chép ra dòng mới: sửa thẳng là hỏng dữ liệu gốc, lần vẽ sau cộng tiếp.
+          const gop = Array.isArray(goc) ? goc.slice() : { ...goc };
+          cotTien.forEach(c => {
+            const a = _oCuaDongVBG(cur, goc, c), b = _oCuaDongVBG(cur, r, c);
+            if (b === '') return;
+            const tong = String((a === '' ? 0 : vbgSoTien(a)) + vbgSoTien(b))
+              .replace(/(\d)(?=(\d{3})+$)/g, '$1.');
+            gop[Array.isArray(gop) ? cur.cols.indexOf(c) : c.letter] = tong;
+          });
+          ra[daCo.get(k)] = gop;
+        }
+        return ra;
+      }, []);
+      d.trung = truoc - ds.length;
     }
   }
 
-  // "Thứ tự": bật = giữ nguyên thứ tự bảng tính; tắt = xếp theo cột đầu.
+  // "Thứ tự": bật = giữ nguyên thứ tự bảng tính; tắt = số tiền lớn trước, bảng
+  // không có cột tiền thì xếp theo chữ cái của cột đầu.
   if (quy.thutu === false && cur.cols.length) {
-    const cot0 = cur.cols[0];
-    ds = ds.slice().sort((a, b) =>
-      _oCuaDongVBG(cur, a, cot0).localeCompare(_oCuaDongVBG(cur, b, cot0), 'vi'));
+    if (cotTien.length) {
+      const so = (r) => {
+        const x = vbgSoTien(_oCuaDongVBG(cur, r, cotTien[0]));
+        return x === null ? -1 : x;
+      };
+      ds = ds.slice().sort((a, b) => so(b) - so(a));
+    } else {
+      const cot0 = cur.cols[0];
+      ds = ds.slice().sort((a, b) =>
+        _oCuaDongVBG(cur, a, cot0).localeCompare(_oCuaDongVBG(cur, b, cot0), 'vi'));
+    }
   }
   return ds;
 }
 
 function ghepMotCauVBG(cur, r) {
-  let cau = (cur.T && cur.T.mau) || '';
-  cur.cols.forEach((c) => {
-    const val = _oCuaDongVBG(cur, r, c);
-    if (c.varName && val !== '') cau = cau.split(c.varName).join(val);
+  /* Thay MỘT lượt, không thay lần lượt từng cột: giá trị của cột này mà chứa
+     "{...}" thì không bị cột sau đè lên. Biến không cột nào cấp thì bỏ. */
+  const goc = (cur.T && cur.T.mau) || '';
+  const cau = goc.replace(/(\{[a-z0-9]+\})(\s*(?:đồng|vnđ|vnd|đ)(?![\p{L}\p{N}]))?/giu, (_, bien, duoi, viTri) => {
+    const ds = cur.cols.filter((x) => x.varName === bien);
+    const c = ds.find((x) => _oCuaDongVBG(cur, r, x) !== '') || ds[0];
+    const val = c ? _oCuaDongVBG(cur, r, c) : '';
+    let noi = val === '' ? '' : vbgDocO(c.read, val);
+    // "500 nghìn đồng" ghép vào "{sotien} đồng" thì đừng đọc "đồng đồng"; ô ghi
+    // "2 chỉ vàng" cũng đừng thành "2 chỉ vàng đồng".
+    const boDuoi = noi === '' ? bien === '{sotien}' || (c && c.read === 'Số tiền')
+                              : /đồng$/i.test(noi)
+                                || (c && c.read === 'Số tiền' && vbgSoTien(val) === null);
+    if (/(^|\s)ngày\s+$/i.test(goc.slice(0, viTri))) noi = noi.replace(/^ngày\s+/i, '');
+    return noi + (duoi && !boDuoi ? duoi : '');
   });
   /* Ô trống để lại câu què, và máy đọc to nguyên câu ấy:
        "Xin tán thán Trần Thị Bích, ở, đã công đức 1.200.000 đồng."
@@ -1648,102 +1706,90 @@ function ghepMotCauVBG(cur, r) {
      được từ tiếng Việt có dấu — dùng (^|\s) mới bắt đúng. Đã đo: thiếu chỗ này
      thì "ở," vẫn nằm nguyên trong câu. */
   return cau
-    // 1. bỏ biến không có cột nào cấp giá trị
-    .replace(/\{[a-z0-9]+\}/gi, '')
-    // 2. bỏ giới từ bị bỏ rơi ngay trước dấu câu ("… , ở , …")
+    // 1. bỏ giới từ bị bỏ rơi ngay trước dấu câu ("… , ở , …")
     .replace(/(^|\s)(ở|tại|của|cho|với|từ|đến|thuộc|là)\s*(?=[,.;:])/gi, '$1')
-    // 3. dồn dấu câu trùng — phải chạy SAU bước 2, vì chính bước 2 sinh ra chúng
+    // 2. dồn dấu câu trùng — phải chạy SAU bước 1, vì chính bước 1 sinh ra chúng
     .replace(/\s+([.,;:])/g, '$1')
     .replace(/([,;:])[\s,;:]*(?=[,.;:])/g, '')
     .replace(/[,;:\s]+\./g, '.')
-    // 4. dọn khoảng trắng và dấu câu thừa ở hai đầu
+    // 3. dọn khoảng trắng và dấu câu thừa ở hai đầu
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s,;:]+/, '')
     .trim();
 }
 
-function lanVaoDoanGhepVBG(doanGhep, cur, dsDong) {
-  const every = parseInt(cur.sauMoi || '20', 10) || 20;
-  dsDong.forEach((r, idx) => {
-    doanGhep.push(`${idx + 1}. ${ghepMotCauVBG(cur, r)}`);
-    const giua = cur.on && cur.on.giua && cur.T && cur.T.giua && cur.T.giua.trim();
-    if (giua && every > 0 && (idx + 1) % every === 0 && (idx + 1) < dsDong.length) {
-      doanGhep.push(cur.T.giua.trim());
-    }
-  });
-  return doanGhep;
+/* Hỏi Python lời đọc của từng ô. Nạp cho dòng gốc trước (lọc ngày, cộng tiền cần
+   con số), rồi nạp cho dòng đã gộp: số tiền cộng dồn là một ô mới. */
+async function chuanBiVBG(cur) {
+  if (!coPython()) return true;
+  const goi = (ds) => api('moi_doc_o_ghep', ds);
+  return (await vbgNapLoiDoc(cur, cur.rows, goi))
+      && (await vbgNapLoiDoc(cur, locDongTheoQuyTacVBG(cur), goi));
+}
+
+/* MỘT đường tải bảng tính cho mọi nút. Trước đây bảy nơi tự chép lại cùng một
+   đoạn, mỗi nơi quên một thứ: nơi không giữ khớp cột, nơi nuốt lỗi, nơi đổ dữ
+   liệu của mẫu cũ vào mẫu mới. Trả { ok, loi }, hoặc null khi bị lần tải sau
+   vượt mặt hay người dùng huỷ hộp chọn tệp. */
+async function taiBangVBG(cur, nguon = cur.srcVal) {
+  if (!coPython()) return { ok: false, loi: 'Kết nối bảng tính cần chạy trên GiongViet.' };
+  const phien = cur.phienTai = ++_vbgPhien;
+  cur.dangTai = true;
+  cur.lucThu = Date.now();
+  const kq = await api('moi_tai_bang_tinh', nguon, cur.srcType, cur.sheet || '', cur.headRow || 'Dòng 1');
+  // Người dùng đã đổi nguồn hay đổi bảng trong lúc chờ: kết quả này là của bảng cũ.
+  if (cur.phienTai !== phien) return null;
+  cur.dangTai = false;
+  if (!nguon && !kq) return null;                  // huỷ hộp chọn tệp
+  if (!kq || !kq.thanhCong) {
+    /* Người dùng đã bấm "Vẫn dùng bản cũ" thì lần tải nền hỏng tiếp theo không
+       được dựng băng lên lại; họ bấm lấy mới thì chỗ bấm tự gỡ cờ này. */
+    if (!cur.loiTai) cur.anBang = false;
+    cur.loiTai = (kq && kq.loi) || 'Không kết nối được tới bảng tính. Hãy kiểm tra đường mạng.';
+    return { ok: false, loi: cur.loiTai };
+  }
+  vbgNhanDuLieu(cur, kq);
+  await chuanBiVBG(cur);
+  henLuuHoSo();
+  return { ok: true };
+}
+
+/* Vẽ lại màn Văn bản ghép mà không phá ô đang gõ (bộ gõ tiếng Việt mất dấu đang
+   chờ) và không đóng ô chọn đang mở. */
+function veLaiVBG() {
+  if (S.man !== 'vanbanghep') return;
+  const el = document.activeElement;
+  if (el && ['TEXTAREA', 'INPUT', 'SELECT'].includes(el.tagName)) vbgLamTuoi(vbgMauDangMo());
+  else ve();
+}
+
+/* Mọi thay đổi người dùng vừa làm đều đi qua đây: lưu rồi mới vẽ. Trước đây các
+   công tắc chỉ gọi ve(), nên tắt một khối rồi đóng chương trình là mất. */
+function doiVBG() {
+  henLuuHoSo();
+  ve();
 }
 
 async function napDuLieuVBGTuDong(force = false) {
   if (typeof duLieuVBG === 'undefined') return;
-  const cur = duLieuVBG.maus && (duLieuVBG.maus[duLieuVBG.mauHienTai] || duLieuVBG.maus[0]);
-  if (!cur || !cur.srcVal) return;
-  
-  const key = `${cur.srcType}|${cur.srcVal}|${cur.sheet || ''}|${cur.headRow || 'Dòng 1'}`;
-  const now = Date.now();
-  
-  if (!force && _vbgNguonDaNap === key && (now - _vbgLanNapCuoi) < 300000) return;
-  if (_vbgDangNap) return;
-  if (!coPython()) return;
-  
-  _vbgDangNap = true;
-  try {
-    const kq = await api('moi_tai_bang_tinh', cur.srcVal, cur.srcType, cur.sheet || '', cur.headRow || 'Dòng 1');
-    if (kq && kq.thanhCong) {
-      if (kq.rows && kq.rows.length > 0) {
-        cur.cols = kq.cols;
-        cur.rows = kq.rows;
-      cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-        cur.tongSo = kq.tongSo;
-      }
-      if (kq.currentSheet) cur.sheet = kq.currentSheet;
-      if (kq.sheets && kq.sheets.length > 0) {
-        const mergedSheets = [...kq.sheets];
-        if (typeof DANH_SACH_SHEET_MAU !== 'undefined') {
-          DANH_SACH_SHEET_MAU.forEach(s => {
-            if (!mergedSheets.includes(s)) mergedSheets.push(s);
-          });
-        }
-        cur.sheetOpts = mergedSheets;
-      }
-      cur.isSingleSheet = !!kq.isSingleSheet;
-      if (kq.headRow) cur.headRow = kq.headRow;
-      _vbgLanNapCuoi = Date.now();
-      _vbgNguonDaNap = `${cur.srcType}|${cur.srcVal}|${cur.sheet || ''}|${cur.headRow || 'Dòng 1'}`;
-      
-      // BẢO VỆ BỘ GÕ TIẾNG VIỆT (IME/Unikey/EVKey):
-      // Tuyệt đối KHÔNG gọi ve() phá DOM khi người dùng đang đặt con trỏ / gõ phím
-      const activeEl = document.activeElement;
-      const dangGo = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
-      if (!dangGo && S.man === 'vanbanghep') {
-        ve();
-      } else {
-        const previewEl = document.querySelector('.vanbanghep__phai');
-        if (previewEl && typeof vePreviewGhep === 'function') {
-          previewEl.innerHTML = vePreviewGhep(cur);
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Lỗi nạp bảng tính VBG:', err);
-    /* Chạy nền mỗi 5 phút thì im lặng là đúng — không quấy người dùng vì một
-       lần mất mạng thoáng qua. Nhưng khi họ CHỦ ĐỘNG bấm (force) mà hỏng thì
-       phải nói: bản trước chỉ ghi console, người dùng bấm xong thấy màn hình y
-       nguyên dữ liệu cũ và không hiểu vì sao. */
-    if (force) {
-      moBao('Không tải được dữ liệu. Kiểm tra đường mạng hoặc quyền xem của bảng tính.');
-    }
-  } finally {
-    _vbgDangNap = false;
-  }
+  const cur = vbgMauDangMo();
+  if (!cur || !cur.srcVal || !coPython()) return;
+  const moi = cur.daTaiThat && Date.now() - cur.lucTai < 300000;
+  if (!force && (cur.dangTai || moi)) { await chuanBiVBG(cur); return veLaiVBG(); }
+  const hen = taiBangVBG(cur);
+  veLaiVBG();
+  /* Hỏng thì KHÔNG bật thông báo: băng trên màn Văn bản ghép nói đủ và không che
+     gì. Lần tải nền mà cứ năm phút bật một thông báo là quấy người dùng. */
+  await hen;
+  veLaiVBG();
 }
 
 setInterval(() => {
   if (typeof duLieuVBG !== 'undefined') {
-    const cur = duLieuVBG.maus && (duLieuVBG.maus[duLieuVBG.mauHienTai] || duLieuVBG.maus[0]);
+    const cur = vbgMauDangMo();
     const activeEl = document.activeElement;
-    const dangGo = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
-    if (!dangGo && cur && cur.autoSync && (Date.now() - _vbgLanNapCuoi) >= 300000) {
+    const dangGo = activeEl && ['TEXTAREA', 'INPUT', 'SELECT'].includes(activeEl.tagName);
+    if (!dangGo && cur && cur.autoSync && (Date.now() - (cur.lucThu || 0)) >= 300000) {
       napDuLieuVBGTuDong(true);
     }
   }
@@ -1752,8 +1798,12 @@ setInterval(() => {
 async function dongBoDuLieuLive(btn) {
   if (!coPython()) return moBao('Tính năng đồng bộ cần chạy trên GiongViet.');
   if (typeof duLieuVBG === 'undefined') return moBao('Chưa có cấu hình văn bản ghép.');
-  const cur = duLieuVBG.maus && (duLieuVBG.maus[duLieuVBG.mauHienTai] || duLieuVBG.maus[0]);
-  if (!cur || !cur.srcVal) return moBao('Chưa cấu hình liên kết bảng tính. Vui lòng mở "Văn bản ghép" để cài đặt.');
+  /* Tệp đang mở của mẫu nào thì lấy dữ liệu của mẫu ấy. Trước đây cứ lấy mẫu đang
+     chọn: xem bài học phí mà mẫu đang chọn là công đức thì bài học phí bị đè. */
+  const ten = tenTepDangXem(S);
+  const cur = vbgMauCuaTep(ten);
+  if (!cur) return moBao('Không tìm thấy mẫu đã ghép ra bài này. Hãy mở “Văn bản ghép”, chọn mẫu rồi bấm “Mở bản ghép để nghe”.');
+  if (!cur.srcVal) return moBao('Chưa cấu hình liên kết bảng tính. Vui lòng mở "Văn bản ghép" để cài đặt.');
 
   const oldHtml = btn ? btn.innerHTML : '';
   if (btn) {
@@ -1762,44 +1812,32 @@ async function dongBoDuLieuLive(btn) {
   }
 
   try {
-    const kq = await api('moi_tai_bang_tinh', cur.srcVal, cur.srcType, cur.sheet || '', cur.headRow || 'Dòng 1');
-    if (kq && kq.loi) {
+    const kq = await taiBangVBG(cur);
+    if (!kq) {
+      if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+      return;
+    }
+    if (!kq.ok) {
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = `✕ Thất bại`;
         setTimeout(() => { if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; } }, 2500);
       }
-      return moBao(`Lỗi đồng bộ: ${kq.loi}`);
+      return moBao(`Lỗi đồng bộ: ${kq.loi}\nBài đang mở giữ nguyên như cũ.`);
     }
 
-    if (kq && kq.thanhCong) {
-      cur.cols = kq.cols;
-      cur.rows = kq.rows;
-      cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-      cur.tongSo = kq.tongSo;
-      cur.sheet = kq.currentSheet;
-      if (kq.sheets) cur.sheetOpts = kq.sheets;
-
-      const doanGhep = [];
-      if (cur.on && cur.on.dau && cur.T && cur.T.dau && cur.T.dau.trim()) {
-        cur.T.dau.trim().split(/\n+/).forEach(s => { if (s.trim()) doanGhep.push(s.trim()); });
+    {
+      // Dùng CHUNG một hàm với nút "Mở bản ghép để nghe".
+      const ban = vbgDungBanGhep(cur);
+      if (!ban.ds.length) {
+        if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+        return moBao('Bảng tính không còn dòng nào để đọc. Bài đang mở giữ nguyên như cũ.');
       }
-
-      // Dùng CHUNG một hàm với đường "Áp dụng" bên dưới. Trước đây hai nơi chép
-      // lại cùng một đoạn ghép, nên vá một bên là bên kia vẫn hỏng.
-      const rowsToProcess = locDongTheoQuyTacVBG(cur);
-      lanVaoDoanGhepVBG(doanGhep, cur, rowsToProcess);
-
-      if (cur.on && cur.on.cuoi && cur.T && cur.T.cuoi && cur.T.cuoi.trim()) {
-        cur.T.cuoi.trim().split(/\n+/).forEach(s => { if (s.trim()) doanGhep.push(s.trim()); });
-      }
-
-      const ten = tenTepDangXem(S) || (cur.name + ' (Ghép).txt');
-      const textDoc = doanGhep.join('\n\n');
-      TAI_LIEU[ten] = {
-        doan: doanGhep.map(chu => ({ chu, goc: chu })),
-        doc: textDoc
-      };
+      const tl = vbgThanhTaiLieu(ban);
+      const textDoc = tl.doc;
+      const soDong = ban.ds.length;
+      const conMo = tenTepDangXem(S) === ten;
+      TAI_LIEU[ten] = tl;
       danhDauSua();
 
       const dangDoc = S.view === 'dang_doc';
@@ -1813,6 +1851,11 @@ async function dongBoDuLieuLive(btn) {
         }
       });
 
+      // Trong lúc tải người dùng đã sang bài khác: đừng gửi bài ấy đi đọc.
+      if (!conMo) {
+        if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+        return moBao(`Đã đồng bộ “${ten}” (${soDong} dòng).`, 'Đồng bộ Live');
+      }
       const doanGui = doanDangXem(S, TAI_LIEU).map((d, i) => {
         const the = theCuaDoan(S, i + 1);
         return the ? { ...d, the } : d;
@@ -1824,10 +1867,10 @@ async function dongBoDuLieuLive(btn) {
 
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = `✓ Đã cập nhật (${rowsToProcess.length})`;
+        btn.innerHTML = `✓ Đã cập nhật (${soDong})`;
         setTimeout(() => { if (btn) btn.innerHTML = oldHtml; }, 2500);
       }
-      moBao(`✓ Đã đồng bộ thành công (${rowsToProcess.length} dòng)${dangDoc ? ` · Đang đọc tiếp đoạn ${giuPos}` : ''}!`, 'Đồng bộ Live');
+      moBao(`✓ Đã đồng bộ thành công (${soDong} dòng)${dangDoc ? ` · Đang đọc tiếp đoạn ${giuPos}` : ''}!`, 'Đồng bộ Live');
       return;
     }
   } catch (e) {
@@ -3328,6 +3371,11 @@ const LENH = {
     };
     const i = S.profiles.length;
     dungPhat();
+    // Mẫu ghép đi theo hồ sơ: cất của hồ sơ cũ, hồ sơ mới nhận bản ban đầu.
+    if (typeof vbgDoiSang === 'function') {
+      vbgGhiNho(S.profile);
+      vbgDoiSang(i);
+    }
     dat({
       ...dongHetMenu(S),
       profiles: [...S.profiles, moi],
@@ -3717,6 +3765,7 @@ document.addEventListener('click', async (e) => {
     return dat({ ...S, man: 'chinh' });
   }
   if (t('[data-vbg="mo_tao_moi"]')) {
+    luuTamVBG();
     duLieuVBG.modalTaoMoi = true;
     duLieuVBG.menuMauOpen = false;
     return ve();
@@ -3725,78 +3774,138 @@ document.addEventListener('click', async (e) => {
     duLieuVBG.modalTaoMoi = false;
     return ve();
   }
-  if (t('[data-vbg="menu_mau"]')) {
+  if (t('[data-vbg="menu_mau"]') || t('[data-vbg="dong_menu"]')) {
+    luuTamVBG();
     duLieuVBG.menuMauOpen = !duLieuVBG.menuMauOpen;
+    duLieuVBG.doiTen = null;
     return ve();
   }
   if ((n = t('[data-vbgpreset]'))) {
     luuTamVBG();
-    /* Hai nơi dùng chung thuộc tính này với hai ý nghĩa: menu bên trái gắn CHỈ
-       SỐ (lặp thẳng trên duLieuVBG.maus), còn hộp chọn mẫu gắn ID vì hai danh
-       sách xếp khác thứ tự — trước đây nó gắn chỉ số nên bấm "Thông báo lịch
-       hẹn" lại nhảy sang mẫu "Bán hàng & Chốt đơn Livestream". */
-    const khoa = n.dataset.vbgpreset;
-    const theoId = duLieuVBG.maus.findIndex(m => m.id === khoa);
-    duLieuVBG.mauHienTai = theoId >= 0 ? theoId : (+khoa || 0);
+    duLieuVBG.mauHienTai = +n.dataset.vbgpreset || 0;
     duLieuVBG.menuMauOpen = false;
+    duLieuVBG.doiTen = null;
+    doiVBG();
+    napDuLieuVBGTuDong();
+    return;
+  }
+  if ((n = t('[data-vbgtaomau]'))) {
+    const m = vbgTaoMau(n.dataset.vbgtaomau);
     duLieuVBG.modalTaoMoi = false;
-    napDuLieuVBGTuDong(true);
-    return ve();
+    doiVBG();
+    if (m) moBao('Giờ hãy dán đường link bảng tính của bạn, hoặc chọn tệp trên máy.', `Đã tạo “${m.name}”`);
+    return;
+  }
+  if (t('[data-vbg="doi_ten_mau"]')) {
+    luuTamVBG();
+    duLieuVBG.doiTen = duLieuVBG.mauHienTai;
+    ve();
+    const o = $('#vbgTenMau');
+    if (o) { o.focus(); o.select(); }
+    return;
+  }
+  if (t('[data-vbg="xoa_mau"]')) {
+    luuTamVBG();
+    const i = duLieuVBG.mauHienTai;
+    const m = duLieuVBG.maus[i];
+    duLieuVBG.menuMauOpen = false;
+    return moHopHoi(`Xóa mẫu “${m.name}”?`,
+      ['Đường link, khớp cột và lời đã viết trong mẫu này sẽ mất, không lấy lại được.',
+       'Bài đã ghép và bảng tính của bạn vẫn còn nguyên.'],
+      [{ ma: 'giu', nhan: 'Giữ lại', chinh: true }, { ma: 'xoa', nhan: 'Xóa mẫu' }],
+      (ma) => {
+        // Tìm lại theo chính mẫu đó: trong lúc hộp mở, chỉ số có thể đã đổi.
+        if (ma === 'xoa' && vbgXoaMau(duLieuVBG.maus.indexOf(m))) {
+          doiVBG();
+          napDuLieuVBGTuDong();
+        }
+      });
   }
   if ((n = t('[data-vbgnav]'))) {
     luuTamVBG();
     duLieuVBG.nav = +n.dataset.vbgnav;
     duLieuVBG.menuMauOpen = false;
-    return ve();
+    return doiVBG();
   }
   if ((n = t('[data-vbgcongtac]'))) {
     luuTamVBG();
     const k = n.dataset.vbgcongtac;
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
     cur.on[k] = !cur.on[k];
-    return ve();
+    return doiVBG();
   }
   if ((n = t('[data-vbgrule]'))) {
     luuTamVBG();
     const k = n.dataset.vbgrule;
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    cur.rule[k] = !cur.rule[k];
-    return ve();
+    // Hai công tắc này bật sẵn khi chưa từng được đặt.
+    cur.rule[k] = (k === 'thutu' || k === 'tenNhom') ? cur.rule[k] === false : !cur.rule[k];
+    doiVBG();
+    chuanBiVBG(cur).then(veLaiVBG);
+    return;
   }
   if ((n = t('[data-vbgfield="autoSync"]'))) {
     luuTamVBG();
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
     cur.autoSync = !cur.autoSync;
+    return doiVBG();
+  }
+  if (t('[data-vbg="bo_ngay"]')) {
+    const cur = vbgMauDangMo();
+    cur.rule.tuNgay = cur.rule.denNgay = '';
+    return doiVBG();
+  }
+  if (t('[data-vbg="dung_ban_cu"]')) {
+    luuTamVBG();
+    vbgMauDangMo().anBang = true;
     return ve();
+  }
+  if (t('[data-vbg="lay_moi"]')) {
+    luuTamVBG();
+    const cur = vbgMauDangMo();
+    if (!cur.srcVal) { duLieuVBG.nav = 0; ve(); return moBao('Hãy dán đường link hoặc chọn tệp danh sách trước.'); }
+    cur.anBang = false;
+    const hen = taiBangVBG(cur);
+    ve();
+    const kq = await hen;
+    veLaiVBG();
+    if (kq && kq.ok) moBao(`Đã lấy ${cur.rows.length} dòng mới nhất từ bảng tính.`, 'Lấy dữ liệu mới');
+    else if (kq && !coPython()) moBao(kq.loi);
+    return;
   }
   if ((n = t('[data-vbgsrc]'))) {
     luuTamVBG();
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
+    if (cur.srcType === +n.dataset.vbgsrc) return ve();
+    if (!cur.srcVals) cur.srcVals = { 0: '', 2: '' };
+    cur.srcVals[cur.srcType] = cur.srcVal;
     cur.srcType = +n.dataset.vbgsrc;
-    if (!cur.srcVals) {
-      cur.srcVals = {
-        0: cur.srcVal && cur.srcVal.startsWith('http') ? cur.srcVal : (typeof GOOGLE_SHEET_MAC_DINH !== 'undefined' ? GOOGLE_SHEET_MAC_DINH : ''),
-        2: cur.srcVal && !cur.srcVal.startsWith('http') ? cur.srcVal : (typeof EXCEL_MAC_DINH_LOCAL !== 'undefined' ? EXCEL_MAC_DINH_LOCAL : '')
-      };
-    }
-    cur.srcVal = cur.srcVals[cur.srcType] || (cur.srcType === 0 ? (typeof GOOGLE_SHEET_MAC_DINH !== 'undefined' ? GOOGLE_SHEET_MAC_DINH : '') : (typeof EXCEL_MAC_DINH_LOCAL !== 'undefined' ? EXCEL_MAC_DINH_LOCAL : ''));
+    cur.srcVal = cur.srcVals[cur.srcType] || '';
+    vbgBoDuLieu(cur);
+    cur.sheetOpts = [];
+    cur.sheet = '';
+    cur.isSingleSheet = false;
+    doiVBG();
     napDuLieuVBGTuDong(true);
-    return ve();
+    return;
   }
   if ((n = t('[data-vbginsert]'))) {
     const v = n.dataset.vbginsert;
     const txt = $('#vbgMauText');
     if (txt) {
-      const p = txt.selectionStart || txt.value.length;
-      txt.value = txt.value.slice(0, p) + v + txt.value.slice(p);
+      /* Chưa từng bấm vào ô thì con trỏ nằm ở 0: chèn vào đầu câu là sai ý người
+         dùng, nối vào cuối mới đúng. Đang bôi đen thì thay phần bôi đen. */
+      const daVao = _vbgDaVaoOMau === txt;
+      const p = daVao ? txt.selectionStart : txt.value.length;
+      const q = daVao ? txt.selectionEnd : p;
+      const chen = (!daVao && txt.value && !/\s$/.test(txt.value) ? ' ' : '') + v;
+      txt.value = txt.value.slice(0, p) + chen + txt.value.slice(q);
       const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
       cur.T.mau = txt.value;
       txt.focus();
-      txt.setSelectionRange(p + v.length, p + v.length);
-      const previewEl = document.querySelector('.vanbanghep__phai');
-      if (previewEl && typeof vePreviewGhep === 'function') {
-        previewEl.innerHTML = vePreviewGhep(cur);
-      }
+      txt.setSelectionRange(p + chen.length, p + chen.length);
+      henLuuHoSo();
+      vbgLamTuoi(cur);
       const demEl = document.getElementById('vbgDoanDem');
       if (demEl) demEl.textContent = `${txt.value.length} ký tự`;
       document.querySelectorAll('.vanbanghep__chip-bien').forEach(btn => {
@@ -3809,109 +3918,63 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (t('[data-vbg="tra_ve_dau"]')) {
-    duLieuVBG = JSON.parse(JSON.stringify(MAU_VAN_BAN_GHEP_MAC_DINH));
-    return ve();
+    return moHopHoi('Trả mẫu về ban đầu?',
+      ['Mọi mẫu trong hồ sơ này trở lại như lúc mới cài: đường link, khớp cột, cách lọc và lời bạn đã viết đều mất.',
+       'Các mẫu bạn tự tạo cũng bị xóa. Việc này không lấy lại được.'],
+      [{ ma: 'giu', nhan: 'Giữ nguyên', chinh: true }, { ma: 'tra', nhan: 'Trả về ban đầu' }],
+      (ma) => {
+        if (ma !== 'tra') return;
+        duLieuVBG = JSON.parse(JSON.stringify(MAU_VAN_BAN_GHEP_MAC_DINH));
+        vbgGhiNho(S.profile);
+        doiVBG();
+        napDuLieuVBGTuDong();
+      });
   }
   if (t('[data-vbg="chon_tep"]')) {
     luuTamVBG();
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    if (!coPython()) {
-      moBao('Chọn tệp bảng tính cần chạy trên GiongViet.');
-      return;
-    }
-    const kq = await api('moi_tai_bang_tinh', '', 2, cur.sheet || '', cur.headRow || 'Dòng 1');
-    if (kq && kq.loi) {
-      moBao(kq.loi);
-      return;
-    }
-    if (kq && kq.thanhCong) {
-      cur.cols = kq.cols;
-      cur.rows = kq.rows;
-      cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-      cur.tongSo = kq.tongSo;
-      cur.srcVal = kq.nguon;
-      cur.sheet = kq.currentSheet;
-      if (kq.sheets) cur.sheetOpts = kq.sheets;
-      cur.isSingleSheet = !!kq.isSingleSheet;
-      if (kq.headRow) cur.headRow = kq.headRow;
-      if (!cur.srcVals) cur.srcVals = { 0: '', 1: '', 2: '' };
-      cur.srcVals[2] = kq.nguon;
-      moBao(`Đã nạp thành công: ${kq.cols.length} cột, ${kq.tongSo} dòng (${cur.sheet})!`, 'Nạp tệp bảng tính');
-      return ve();
-    }
+    if (!coPython()) return moBao('Chọn tệp bảng tính cần chạy trên GiongViet.');
+    const kq = await taiBangVBG(cur, '');
+    veLaiVBG();
+    if (kq && kq.ok) moBao(`Đã nạp thành công: ${cur.cols.length} cột, ${cur.rows.length} dòng (${cur.sheet})!`, 'Nạp tệp bảng tính');
+    else if (kq) moBao(kq.loi);
     return;
   }
   if ((n = t('[data-vbg="kiem_tra_ket_noi"]'))) {
     luuTamVBG();
-    const btn = n;
-    const oldHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="vong-xoay" style="width:13px;height:13px;border:2px solid var(--acc);border-top-color:transparent;border-radius:50%;display:inline-block;animation:xoay 0.8s linear infinite;vertical-align:middle;margin-right:6px"></span> Đang tải…`;
-
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    const srcInput = $('#vbgSrcVal');
-    if (srcInput) {
-      cur.srcVal = srcInput.value.trim();
-      if (!cur.srcVals) cur.srcVals = { 0: '', 1: '', 2: '' };
-      cur.srcVals[cur.srcType] = cur.srcVal;
-    }
-    if (!coPython()) {
-      btn.disabled = false;
-      btn.innerHTML = oldHtml;
-      moBao('Kết nối bảng tính cần chạy trên GiongViet.');
-      return;
-    }
-    try {
-      const kq = await api('moi_tai_bang_tinh', cur.srcVal, cur.srcType, cur.sheet || '', cur.headRow || 'Dòng 1');
-      if (kq && kq.loi) {
-        btn.disabled = false;
-        btn.innerHTML = `✕ Thất bại`;
-        setTimeout(() => { if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; } }, 2500);
-        moBao(kq.loi);
-        return;
-      }
-      if (kq && kq.thanhCong) {
-        cur.cols = kq.cols;
-        cur.rows = kq.rows;
-      cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-        cur.tongSo = kq.tongSo;
-        cur.sheet = kq.currentSheet;
-        if (kq.sheets) cur.sheetOpts = kq.sheets;
-        cur.isSingleSheet = !!kq.isSingleSheet;
-        if (kq.headRow) cur.headRow = kq.headRow;
-        if (kq.nguon) {
-          cur.srcVal = kq.nguon;
-          if (!cur.srcVals) cur.srcVals = { 0: '', 1: '', 2: '' };
-          cur.srcVals[cur.srcType] = kq.nguon;
-        }
-        btn.innerHTML = `✓ Đã cập nhật (${kq.tongSo} dòng)`;
-        moBao(`Đã nạp bảng tính thành công: ${kq.cols.length} cột, ${kq.tongSo} dòng (${cur.sheet})!`, 'Nạp dữ liệu');
-        setTimeout(() => { ve(); }, 900);
-        return;
-      }
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerHTML = `✕ Lỗi tải`;
-      setTimeout(() => { if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; } }, 2500);
-      moBao('Không thể kết nối đến nguồn dữ liệu.');
-      return;
-    }
-    btn.disabled = false;
-    btn.innerHTML = oldHtml;
+    if (!coPython()) return moBao('Kết nối bảng tính cần chạy trên GiongViet.');
+    if (!cur.srcVal.trim()) return moBao('Hãy dán đường link hoặc chọn tệp danh sách trước.');
+    n.disabled = true;
+    n.textContent = 'Đang tải…';
+    const kq = await taiBangVBG(cur, cur.srcVal.trim());
+    if (S.man === 'vanbanghep') ve();
+    if (kq && kq.ok) moBao(`Đã nạp bảng tính thành công: ${cur.cols.length} cột, ${cur.rows.length} dòng (${cur.sheet})!`, 'Nạp dữ liệu');
+    else if (kq) moBao(kq.loi);
     return;
   }
   if (t('[data-vbg="apdung"]')) {
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    if ($('#vbgMauText')) cur.T.mau = $('#vbgMauText').value;
-    if ($('#vbgText_dau')) cur.T.dau = $('#vbgText_dau').value;
-    if ($('#vbgText_giua')) cur.T.giua = $('#vbgText_giua').value;
-    if ($('#vbgText_cuoi')) cur.T.cuoi = $('#vbgText_cuoi').value;
-    
-    const doanGhep = [];
-    if (cur.on.dau && cur.T.dau.trim()) {
-      cur.T.dau.trim().split(/\n+/).forEach(s => { if (s.trim()) doanGhep.push(s.trim()); });
+    luuTamVBG();
+    /* Thứ đang hiện là dòng mẫu: lấy danh sách thật trước đã. Không lấy được thì
+       DỪNG — ghép dòng mẫu vào là máy đọc to tên người không có thật. */
+    if (coPython() && !cur.daTaiThat) {
+      if (!cur.srcVal) {
+        duLieuVBG.nav = 0;
+        ve();
+        return moBao('Chưa có danh sách để ghép. Hãy dán đường link hoặc chọn tệp danh sách trước.');
+      }
+      const hen = taiBangVBG(cur);
+      ve();
+      const kq = await hen;
+      veLaiVBG();
+      if (!kq || !kq.ok) {
+        return kq ? moBao(`${kq.loi}\nChưa ghép gì cả.`) : undefined;
+      }
+      // Trong lúc chờ người dùng đã đi chỗ khác thì đừng kéo họ về.
+      if (S.man !== 'vanbanghep' || vbgMauDangMo() !== cur) return;
     }
-    
+
     /* Chưa có dòng nào thì DỪNG, đừng độn người vào.
 
        Bản trước, khi danh sách rỗng, chỗ này nhét sẵn ba dòng "Nguyễn Văn An ·
@@ -3922,29 +3985,25 @@ document.addEventListener('click', async (e) => {
        nên không ai biết ba dòng ấy ở đâu ra. */
     const rowsToProcess = (cur.rows && cur.rows.length) ? cur.rows : null;
     if (!rowsToProcess) {
-      moBao('Chưa có dòng dữ liệu nào để ghép. Hãy bấm “Tải dữ liệu” '
+      moBao('Chưa có dòng dữ liệu nào để ghép. Hãy bấm “Lấy dữ liệu mới” '
             + 'hoặc chọn tệp danh sách trước.');
       return;
     }
-
-    
-    const dsDong = locDongTheoQuyTacVBG(cur);
+    if (!(await chuanBiVBG(cur))) {
+      return moBao('Chưa đổi được số tiền, ngày tháng thành lời. Hãy bấm lại lần nữa.');
+    }
+    const ban = vbgDungBanGhep(cur);
+    const dsDong = ban.ds;
     if (!dsDong.length) {
       moBao('Sau khi lọc thì không còn dòng nào. Hãy tắt bớt “Lọc & nhóm”.');
       return;
     }
-    lanVaoDoanGhepVBG(doanGhep, cur, dsDong);
-    
-    if (cur.on.cuoi && cur.T.cuoi.trim()) {
-      cur.T.cuoi.trim().split(/\n+/).forEach(s => { if (s.trim()) doanGhep.push(s.trim()); });
-    }
-    
+
     const ten = cur.name + ' (Ghép).txt';
-    const textDoc = doanGhep.join('\n\n');
-    TAI_LIEU[ten] = {
-      doan: doanGhep.map(chu => ({ chu, goc: chu })),
-      doc: textDoc
-    };
+    const tl = vbgThanhTaiLieu(ban);
+    const textDoc = tl.doc;
+    cur.tenTep = ten;
+    TAI_LIEU[ten] = tl;
     danhDauSua();
 
     const dangDoc = S.view === 'dang_doc';
@@ -4197,6 +4256,7 @@ document.addEventListener('click', async (e) => {
       if ((S.nhanTep || {})[oldIdx]) nhanMoi[i] = S.nhanTep[oldIdx];
     });
     dungPhat();
+    if (typeof vbgXoaHoSo === 'function') vbgXoaHoSo(idx, S.profile, newProfileIdx);
     dat({
       ...S,
       profiles: profilesMoi,
@@ -4509,15 +4569,19 @@ document.addEventListener('dblclick', (e) => {
   api('cua_so', 'phong_to').then(() => setTimeout(capNhatNutCuaSo, 260));
 });
 
+/* Ô mẫu câu nào người dùng đã đặt con trỏ vào — xem chỗ chèn biến. */
+let _vbgDaVaoOMau = null;
+document.addEventListener('focusin', (e) => {
+  if (e.target && e.target.id === 'vbgMauText') _vbgDaVaoOMau = e.target;
+});
+
 let _vbgPreviewTimer = null;
 function henCapNhatPreviewVBG(cur, delay = 120) {
   if (_vbgPreviewTimer) clearTimeout(_vbgPreviewTimer);
   _vbgPreviewTimer = setTimeout(() => {
     _vbgPreviewTimer = null;
-    const previewEl = document.querySelector('.vanbanghep__phai');
-    if (previewEl && typeof vePreviewGhep === 'function') {
-      previewEl.innerHTML = vePreviewGhep(cur);
-    }
+    vbgLamTuoi(cur);
+    henLuuHoSo();
   }, delay);
 }
 
@@ -4628,12 +4692,8 @@ document.addEventListener('input', (e) => {
         else if (e.target.id === 'vbgText_dau') cur.T.dau = e.target.value;
         else if (e.target.id === 'vbgText_giua') cur.T.giua = e.target.value;
         else if (e.target.id === 'vbgText_cuoi') cur.T.cuoi = e.target.value;
-        else if (e.target.id === 'vbgSauMoi') cur.sauMoi = e.target.value;
-        else if (e.target.id === 'vbgSrcVal') {
-          cur.srcVal = e.target.value;
-          if (!cur.srcVals) cur.srcVals = { 0: '', 2: '' };
-          cur.srcVals[cur.srcType] = cur.srcVal;
-        }
+        // Ô nguồn, ô tên, ô chọn và ô ngày có đường riêng lúc rời ô (change).
+        else return;
 
         // Cập nhật bộ đếm ký tự / đoạn siêu nhanh (0.001ms)
         const demEl = document.getElementById('vbgDoanDem');
@@ -4647,8 +4707,7 @@ document.addEventListener('input', (e) => {
               if (varName) chips[i].classList.toggle('dung', val.includes(varName));
             }
           } else {
-            const doanCount = val.split(/\n{2,}/).filter(x => x.trim()).length || (val.trim() ? 1 : 0);
-            demEl.textContent = `${doanCount} đoạn · ${val.length} ký tự`;
+            demEl.textContent = `${vbgTachDoan(val).length} đoạn · ${val.length} ký tự`;
           }
         }
 
@@ -4771,60 +4830,70 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (e.target && e.target.id === 'vbgSrcVal') {
-    luuTamVBG();
-    napDuLieuVBGTuDong(true);
-    return;
-  }
-  if (e.target && e.target.id === 'vbgSheet') {
-    luuTamVBG();
-    const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    cur.sheet = e.target.value;
-    if (coPython() && cur.srcVal) {
-      api('moi_tai_bang_tinh', cur.srcVal, cur.srcType, cur.sheet, cur.headRow || 'Dòng 1').then(kq => {
-        if (kq && kq.thanhCong) {
-          cur.cols = kq.cols;
-          cur.rows = kq.rows;
-          cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-          cur.tongSo = kq.tongSo;
-          cur.sheet = kq.currentSheet;
-          if (kq.sheets) cur.sheetOpts = kq.sheets;
-          cur.isSingleSheet = !!kq.isSingleSheet;
-          ve();
-        } else {
-          /* Không có nhánh này thì ô chọn đã đổi chữ, dữ liệu thì không đổi, và
-             không một lời nào báo - người dùng tưởng đã đổi bảng xong. */
-          moBao((kq && kq.loi) || 'Không đọc được bảng vừa chọn. Dữ liệu giữ nguyên như cũ.');
-        }
-      }).catch(() => moBao('Không đọc được bảng vừa chọn. Dữ liệu giữ nguyên như cũ.'));
+    const cur = vbgMauDangMo();
+    const moi = e.target.value.trim();
+    if (!cur.srcVals) cur.srcVals = { 0: '', 2: '' };
+    if (moi !== cur.srcVal) {
+      cur.srcVal = cur.srcVals[cur.srcType] = moi;
+      // Bảng của link cũ không có nghĩa với link mới.
+      cur.sheet = '';
+      cur.sheetOpts = [];
+      cur.isSingleSheet = false;
+      vbgBoDuLieu(cur);
+      henLuuHoSo();
+      // Hoãn một nhịp: rời ô bằng cách bấm một nút mà vẽ lại ngay thì nút ấy bị
+      // thay giữa chừng và cú bấm mất.
+      setTimeout(() => {
+        if (vbgMauDangMo() === cur && !cur.dangTai && !cur.daTaiThat) napDuLieuVBGTuDong(true);
+        veLaiVBG();
+      }, 200);
     }
     return;
   }
-  if (e.target && e.target.id === 'vbgHeadRow') {
-    luuTamVBG();
-    const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
-    cur.headRow = e.target.value;
+  if (e.target && (e.target.id === 'vbgSheet' || e.target.id === 'vbgHeadRow')) {
+    const cur = vbgMauDangMo();
+    const khoa = e.target.id === 'vbgSheet' ? 'sheet' : 'headRow';
+    const truoc = cur[khoa];
+    cur[khoa] = e.target.value;
     if (coPython() && cur.srcVal) {
-      api('moi_tai_bang_tinh', cur.srcVal, cur.srcType, cur.sheet || '', cur.headRow).then(kq => {
-        if (kq && kq.thanhCong) {
-          cur.cols = kq.cols;
-          cur.rows = kq.rows;
-          cur.daTaiThat = true;   /* hết là dữ liệu mẫu — chấm trạng thái dựa vào cờ này */
-          cur.tongSo = kq.tongSo;
-          ve();
-        } else {
-          moBao((kq && kq.loi) || 'Không đọc được với dòng tiêu đề vừa chọn. Dữ liệu giữ nguyên.');
+      e.target.blur();
+      const hen = taiBangVBG(cur);
+      ve();
+      hen.then((kq) => {
+        if (kq && !kq.ok) {
+          /* Trả ô chọn về chỗ cũ: để nó đứng ở bảng mới trong khi dữ liệu vẫn là
+             bảng cũ thì màn hình ghi một đằng, máy đọc một nẻo. */
+          cur[khoa] = truoc;
+          moBao(`${kq.loi}\nDữ liệu giữ nguyên như cũ.`);
         }
-      }).catch(() => moBao('Không đọc được với dòng tiêu đề vừa chọn. Dữ liệu giữ nguyên.'));
-    }
+        henLuuHoSo();
+        veLaiVBG();
+      });
+    } else doiVBG();
+    return;
+  }
+  if (e.target && e.target.id === 'vbgSauMoi') {
+    vbgMauDangMo().sauMoi = e.target.value;
+    return doiVBG();
+  }
+  if (e.target && e.target.dataset && e.target.dataset.vbgquy !== undefined) {
+    const cur = vbgMauDangMo();
+    cur.rule[e.target.dataset.vbgquy] = e.target.value;
+    henLuuHoSo();
+    // Ô ngày báo "change" sau từng số gõ vào; vẽ lại là mất chỗ đang gõ.
+    const ngay = e.target.type === 'date';
+    if (!ngay) ve();
+    chuanBiVBG(cur).then(() => (ngay ? vbgLamTuoi(cur) : veLaiVBG()));
     return;
   }
   if (e.target.dataset && e.target.dataset.vbgcolmap !== undefined) {
     const idx = +e.target.dataset.vbgcolmap;
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
     if (cur && cur.cols[idx]) {
-      cur.cols[idx].varName = e.target.value;
-      cur.cols[idx].use = e.target.options[e.target.selectedIndex].text;
-      return ve();
+      vbgDatVaiTro(cur, idx, e.target.value);
+      doiVBG();
+      chuanBiVBG(cur).then(veLaiVBG);
+      return;
     }
   }
   if (e.target.dataset && e.target.dataset.vbgcolread !== undefined) {
@@ -4832,7 +4901,9 @@ document.addEventListener('change', (e) => {
     const cur = duLieuVBG.maus[duLieuVBG.mauHienTai];
     if (cur && cur.cols[idx]) {
       cur.cols[idx].read = e.target.value;
-      return ve();
+      doiVBG();
+      chuanBiVBG(cur).then(veLaiVBG);
+      return;
     }
   }
 });
@@ -4845,14 +4916,9 @@ function luuTamVBG() {
   if ($('#vbgText_dau')) cur.T.dau = $('#vbgText_dau').value;
   if ($('#vbgText_giua')) cur.T.giua = $('#vbgText_giua').value;
   if ($('#vbgText_cuoi')) cur.T.cuoi = $('#vbgText_cuoi').value;
-  if ($('#vbgSauMoi')) cur.sauMoi = $('#vbgSauMoi').value;
-  if ($('#vbgSrcVal')) {
-    cur.srcVal = $('#vbgSrcVal').value;
-    if (!cur.srcVals) cur.srcVals = { 0: '', 2: '' };
-    cur.srcVals[cur.srcType] = cur.srcVal;
-  }
-  if ($('#vbgSheet')) cur.sheet = $('#vbgSheet').value;
-  if ($('#vbgHeadRow')) cur.headRow = $('#vbgHeadRow').value;
+  /* Ô nguồn, bảng và dòng tiêu đề KHÔNG chép ở đây: chúng có đường riêng lúc
+     "change", nơi còn biết phải bỏ dữ liệu của nguồn cũ. */
+  henLuuHoSo();
 }
 
 /* Gõ vào chữ thì chép ngay sang tài liệu, KHÔNG vẽ lại - vẽ lại là con trỏ
@@ -4870,8 +4936,23 @@ document.addEventListener('compositionend', (e) => {
   if (nut) chuDangGo(nut);
 });
 
+/* Chốt tên mẫu ghép. Escape đã bỏ trạng thái đang đổi tên trước khi ô mất tiêu
+   điểm, nên tới đây mà còn doiTen thì là chốt thật. */
+function chotTenMauVBG(o) {
+  const i = duLieuVBG.doiTen;
+  if (i == null) return;
+  duLieuVBG.doiTen = null;
+  vbgDoiTenMau(i, o.value);
+  henLuuHoSo();
+}
+
 document.addEventListener('focusout', (e) => {
   dangGoIME = false;
+  if (e.target && e.target.id === 'vbgTenMau' && duLieuVBG.doiTen != null) {
+    chotTenMauVBG(e.target);
+    // Vẽ ngay là nuốt mất cú bấm đang diễn ra vào nút khác.
+    setTimeout(veLaiVBG, 150);
+  }
   chotTenTepNeuDangGo(e);
   const nut = _nutChu(e);
   if (nut) roiDoanDangGo(nut);
@@ -4954,6 +5035,13 @@ document.addEventListener('keydown', (e) => {
       if (e.key === 'Enter')  { e.preventDefault(); return doiTenHoSo(+o.dataset.suahoso, o.value); }
       if (e.key === 'Escape') { e.preventDefault(); thoiSuaHoSo(); return ve(); }
       return;
+    }
+    if (document.activeElement.id === 'vbgTenMau'
+        && (e.key === 'Enter' || e.key === 'Escape')) {
+      e.preventDefault();
+      if (e.key === 'Enter') chotTenMauVBG(document.activeElement);
+      else duLieuVBG.doiTen = null;
+      return ve();
     }
     /* Ô đổi tên tệp: Enter chốt, Escape bỏ. Phải chặn ở đây chứ không để rơi
        xuống nhánh phím tắt chung - Escape ở dưới đóng menu rồi vẽ lại, ô nhập
@@ -5093,6 +5181,11 @@ document.addEventListener('keydown', (e) => {
       if (muc.length) muc[(i + muc.length) % muc.length].focus();
       return;
     }
+  }
+  if (e.key === 'Escape' && S.man === 'vanbanghep'
+      && (duLieuVBG.menuMauOpen || duLieuVBG.modalTaoMoi)) {
+    duLieuVBG.menuMauOpen = duLieuVBG.modalTaoMoi = false;
+    return ve();
   }
   if (e.key === 'Escape') return dat(dongHetMenu(S));
   if (c && k === 'h') { e.preventDefault(); return dat({ ...S, find: !S.find }); }
