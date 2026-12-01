@@ -100,24 +100,110 @@ def duong_ffmpeg(cfg: dict) -> Path:
     return Path(cfg["ffplay"]).parent / "ffmpeg.exe"
 
 
-def uoc_tinh(playlist: list, so_doan: int) -> dict:
-    """Ba dòng ước tính của giai đoạn 1, mỗi kiểu tách một dòng."""
+# Số byte mỗi giây của từng định dạng. WAV 16 bit là nguồn gốc của VieNeu;
+# WAV 24 bit dày gấp rưỡi; MP3 tính thẳng từ kbps. Hiện chung một con số cho cả
+# bốn là hứa 11 MB rồi đưa ra tệp 2 MB.
+BYTE_THEO_DINH_DANG = {
+    "wav16": BYTE_MOI_GIAY,
+    "wav24": BYTE_MOI_GIAY * 3 // 2,
+    "mp3-320": 320_000 // 8,
+    "mp3-128": 128_000 // 8,
+}
+
+# Khoảng lặng chèn ở đầu mỗi tệp khi người dùng bật, tính bằng giây.
+GIAY_IM_LANG_DAU = 1.0
+# Trần của thanh "khoảng lặng giữa các đoạn" trong hộp xuất.
+NGHI_DOAN_TOI_DA = 3.0
+
+
+def ap_tuy_chon(playlist: list, doan_cua_mau: list, tuy_chon=None,
+                the_bo=()) -> list:
+    """Áp lựa chọn riêng của LẦN XUẤT NÀY lên một bản sao của playlist.
+
+    Trả lại đúng danh sách cũ khi không đổi gì. Có đổi thì CHÉP từng mẩu: sửa
+    thẳng là bản đang nghe cũng đổi theo, mà người dùng chỉ chọn cho tệp xuất.
+
+    `nghiDoan` chỉ đặt cho mẩu CUỐI của mỗi đoạn - nghỉ giữa câu giữ nguyên.
+    """
+    tc = tuy_chon if isinstance(tuy_chon, dict) else {}
+    nghi = tc.get("nghiDoan")
+    nghi = None if nghi is None else max(0.0, min(NGHI_DOAN_TOI_DA, float(nghi)))
+    bo_the = tc.get("docThe") is False
+    if nghi is None and not bo_the:
+        return playlist
+    ra = []
+    for i, seg in enumerate(playlist):
+        moi = dict(seg)
+        so = doan_cua_mau[i] if i < len(doan_cua_mau) else None
+        ke = doan_cua_mau[i + 1] if i + 1 < len(doan_cua_mau) else None
+        if nghi is not None and (i + 1 == len(playlist) or so != ke):
+            moi["nghi"] = nghi
+        if bo_the:
+            for khoa in ("text", "text_goc"):
+                chu = str(moi.get(khoa) or "")
+                for the in the_bo:
+                    if chu.startswith(the):
+                        chu = chu[len(the):].lstrip()
+                        moi[khoa] = chu
+        ra.append(moi)
+    return ra
+
+
+def giay_im_lang_dau(tuy_chon) -> float:
+    """Số giây lặng chèn đầu mỗi tệp, 0 khi người dùng không bật."""
+    return GIAY_IM_LANG_DAU if (isinstance(tuy_chon, dict)
+                                and tuy_chon.get("imLangDau")) else 0.0
+
+
+def uoc_tinh(playlist: list, so_doan: int, dinh_dang: str = "wav16",
+             giay_dau: float = 0.0) -> dict:
+    """Ba dòng ước tính của giai đoạn 1, mỗi kiểu tách một dòng.
+
+    `giay_dau` là khoảng lặng chèn đầu MỖI tệp: tách mỗi đoạn một tệp thì nó
+    nhân lên theo số tệp. Nó không tốn thời gian tổng hợp.
+    """
     tong_ky_tu = sum(len(s.get("text", "")) for s in playlist)
     tong_nghi = sum(s.get("nghi", 0) for s in playlist)
     giay = tong_ky_tu / KY_TU_MOI_GIAY + tong_nghi
-    co = _co_chu(giay * BYTE_MOI_GIAY)
+    moi_giay = BYTE_THEO_DINH_DANG.get(dinh_dang, BYTE_MOI_GIAY)
     xu_ly = _thoi_luong_chu(giay * LAN_CHAM_HON_AUDIO)
     so_tep_dai = max(1, -(-int(giay) // GIAY_MOI_TEP))
 
+    def co_cua(so_tep):
+        return _co_chu((giay + giay_dau * so_tep) * moi_giay)
+
+    co, co_doan, co_dai = co_cua(1), co_cua(so_doan), co_cua(so_tep_dai)
+
     return {
         "mot": f"Ước tính: 1 tệp · {co} · khoảng {xu_ly} xử lý",
-        "moi-doan": f"Ước tính: {so_doan} tệp · tổng {co} · khoảng {xu_ly} xử lý",
+        "moi-doan": f"Ước tính: {so_doan} tệp · tổng {co_doan} · khoảng {xu_ly} xử lý",
         "do-dai": (f"Ước tính: 1 tệp · {co} · chưa tới 10 phút nên không cắt"
                    if so_tep_dai == 1 else
-                   f"Ước tính: {so_tep_dai} tệp · tổng {co} · khoảng {xu_ly} xử lý"),
+                   f"Ước tính: {so_tep_dai} tệp · tổng {co_dai} · khoảng {xu_ly} xử lý"),
         "goiY": {"mot": co, "moi-doan": f"{so_doan} tệp",
                  "do-dai": "mỗi 10 phút một tệp"},
     }
+
+
+def _so_thu_tu_doan(doan_cua_mau, so_mau) -> list:
+    """Mẩu thứ i thuộc đoạn thứ mấy TRONG SỐ ĐOẠN CÓ TIẾNG, đếm từ 1.
+
+    Không dùng thẳng số đoạn gốc: đoạn rỗng bị loại nên số nhảy cóc, màn hình
+    sẽ hiện "đoạn 16/12". Thiếu bản đồ thì trả rỗng để nơi gọi đếm theo mẩu.
+    """
+    if len(doan_cua_mau or ()) < so_mau:
+        return []
+    thay, ra = {}, []
+    for n in doan_cua_mau[:so_mau]:
+        ra.append(thay.setdefault(n, len(thay) + 1))
+    return ra
+
+
+def _mo_ta_tien_do(da_lam, tong, so_doan) -> str:
+    """Người dùng đếm theo ĐOẠN; mẩu câu là chuyện nội bộ của máy."""
+    if so_doan and 0 < da_lam <= len(so_doan):
+        return f"Đang xử lý đoạn {so_doan[da_lam - 1]}/{max(so_doan)}"
+    return f"Đang xử lý mục {da_lam}/{tong}"
 
 
 class BoXuatMoi:
@@ -146,13 +232,15 @@ class BoXuatMoi:
         self._stop.set()
 
     def bat_dau(self, playlist, doan_cua_mau, cfg, ten, thu_muc, tach, dinh_dang,
-                loc=""):
+                loc="", tuy_chon=None, the_bo=()):
         """Mở phiên mới rồi chạy nền. Phiên cũ có sống lại cũng thành vô hiệu.
 
         `loc` là chuỗi -af của ba thanh chỉnh. Tệp xuất ra PHẢI nghe giống hệt
         thứ người dùng vừa nghe thử, không thì họ chỉnh cả buổi rồi mở tệp ra
         thấy khác hẳn.
         """
+        playlist = ap_tuy_chon(playlist, doan_cua_mau, tuy_chon, the_bo)
+        giay_dau = giay_im_lang_dau(tuy_chon)
         with self._khoa:
             self._phien += 1
             phien = self._phien
@@ -163,7 +251,7 @@ class BoXuatMoi:
         self._worker = threading.Thread(
             target=self._chay, daemon=True,
             args=(phien, playlist, doan_cua_mau, cfg, ten, thu_muc, tach,
-                  dinh_dang, str(loc or "")))
+                  dinh_dang, str(loc or ""), giay_dau))
         self._worker.start()
 
     # ------------------------------------------------------------ nội bộ
@@ -198,7 +286,7 @@ class BoXuatMoi:
         return [list(playlist)]
 
     def _chay(self, phien, playlist, doan_cua_mau, cfg, ten, thu_muc, tach,
-              dinh_dang, loc=""):
+              dinh_dang, loc="", giay_dau=0.0):
         dd = dict(DINH_DANG.get(dinh_dang, DINH_DANG["wav16"]))
         if loc:
             # Có chỉnh âm thì kể cả WAV 16 bit cũng phải đi qua ffmpeg, vì bộ
@@ -208,6 +296,7 @@ class BoXuatMoi:
         speaker = engine.Speaker(cfg)
         bat_dau = time.time()
         tong_muc = len(playlist)
+        so_doan = _so_thu_tu_doan(doan_cua_mau, tong_muc)
         da_lam = da_ghi = 0
         tong_giay = 0.0
         tep_dau = None
@@ -236,7 +325,7 @@ class BoXuatMoi:
 
                 giay_nhom, da_lam = self._ghi_mot_tep(
                     phien, speaker, cac_doan, tam, da_lam, tong_muc, bat_dau,
-                    da_ghi)
+                    da_ghi, so_doan, giay_dau)
                 if giay_nhom is None:
                     # Huỷ giữa chừng để lại một tệp cụt nửa chừng. Với người
                     # dùng đích - người lớn tuổi - một tệp nằm đó trông y như
@@ -296,7 +385,7 @@ class BoXuatMoi:
             speaker.shutdown()
 
     def _ghi_mot_tep(self, phien, speaker, cac_doan, dich, da_lam, tong,
-                     bat_dau, byte_truoc):
+                     bat_dau, byte_truoc, so_doan=(), giay_dau=0.0):
         """Ghép các mẩu vào một tệp WAV. Trả (số giây, đã làm) hoặc (None, _).
 
         GHI VÀO TỆP ".dangxuat" RỒI MỚI ĐỔI TÊN khi xong.
@@ -345,6 +434,8 @@ class BoXuatMoi:
                             ghi.setnchannels(doc.getnchannels())
                             ghi.setsampwidth(doc.getsampwidth())
                             ghi.setframerate(doc.getframerate())
+                            self._chen_im_lang(ghi, giay_dau)
+                            giay += giay_dau
                         ghi.writeframes(doc.readframes(doc.getnframes()))
                         giay += doc.getnframes() / doc.getframerate()
                     byte_tep += len(audio)
@@ -352,7 +443,7 @@ class BoXuatMoi:
                     giay += seg.get("nghi", 0)
                 da_lam += 1
                 self._bao_tien_do(phien, da_lam, tong, bat_dau,
-                                  byte_truoc + byte_tep)
+                                  byte_truoc + byte_tep, so_doan)
         finally:
             if ghi is not None:
                 ghi.close()
@@ -432,14 +523,14 @@ class BoXuatMoi:
         if dung_phien:
             self._huy()
 
-    def _bao_tien_do(self, phien, da_lam, tong, bat_dau, da_ghi):
+    def _bao_tien_do(self, phien, da_lam, tong, bat_dau, da_ghi, so_doan=()):
         if not self._con_hieu_luc(phien):
             return
         troi_qua = time.time() - bat_dau
         con_lai = (troi_qua / da_lam) * (tong - da_lam) if da_lam else 0
         self._tien_do({
             "phanTram": int(da_lam / max(1, tong) * 100),
-            "moTa": f"Đang xử lý mục {da_lam}/{tong}",
+            "moTa": _mo_ta_tien_do(da_lam, tong, so_doan),
             "troiQua": _mm_ss(troi_qua),
             "conLai": _mm_ss(con_lai) if da_lam else "—",
             "daGhi": _co_chu(da_ghi),

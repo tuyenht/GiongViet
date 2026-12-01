@@ -132,6 +132,56 @@ ok("3 tệp" in u["moi-doan"], "dong 'moi-doan' dem dung so doan", u["moi-doan"]
 ok("chưa tới 10 phút" in u["do-dai"], "van ban ngan -> bao khong cat", u["do-dai"])
 ok(u["goiY"]["moi-doan"] == "3 tệp", "goi y ben canh nut tron", u["goiY"])
 
+print("\n--- B2. Uoc tinh theo dinh dang, va lua chon rieng cua lan xuat ---")
+pl_dai = [{"text": "x" * 1500, "nghi": 0.7, "khuech_dai": 1.0} for _ in range(4)]
+u16 = X.uoc_tinh(pl_dai, 2, "wav16")["goiY"]["mot"]
+u24 = X.uoc_tinh(pl_dai, 2, "wav24")["goiY"]["mot"]
+u3 = X.uoc_tinh(pl_dai, 2, "mp3-128")["goiY"]["mot"]
+
+
+def so(chu):
+    return float(chu.split()[0].replace(",", "."))
+
+
+ok(abs(so(u24) / so(u16) - 1.5) < 0.02, "WAV 24 bit nang gap ruoi WAV 16 bit", (u16, u24))
+ok(abs(so(u3) / so(u16) - 1 / 6) < 0.02, "MP3 128 nhe bang mot phan sau WAV 16 bit", (u16, u3))
+ok(X.uoc_tinh(pl_dai, 2, "wav16") == X.uoc_tinh(pl_dai, 2), "khong noi gi thi tinh theo WAV 16")
+cd = [1, 1, 2, 2]
+goc = [dict(s) for s in pl_dai]
+doi = X.ap_tuy_chon(pl_dai, cd, {"nghiDoan": 1.5})
+ok([s["nghi"] for s in doi] == [0.7, 1.5, 0.7, 1.5],
+   "khoang lang chi doi o mau CUOI moi doan", [s["nghi"] for s in doi])
+ok(pl_dai == goc, "ban dang nghe KHONG bi doi theo")
+ok(X.ap_tuy_chon(pl_dai, cd, None) is pl_dai, "khong chon gi thi giu nguyen playlist")
+ok(X.ap_tuy_chon(pl_dai, cd, {"nghiDoan": 99})[1]["nghi"] == X.NGHI_DOAN_TOI_DA,
+   "gia tri la bi kep o tran")
+the = [{"text": "[cười] Xin chào", "nghi": 0.0}, {"text": "mở [cười] ngoặc", "nghi": 0.0}]
+bo_the = X.ap_tuy_chon(the, [1, 2], {"docThe": False}, ("[cười]",))
+ok(bo_the[0]["text"] == "Xin chào", "bo the cam xuc o dau mau", bo_the[0]["text"])
+ok(bo_the[1]["text"] == "mở [cười] ngoặc", "chu trong bai khong bi dung toi")
+
+
+def giay_wav(p):
+    with wave.open(str(p), "rb") as w:
+        return w.getnframes() / w.getframerate()
+
+
+h = Hung(); b = h.bo()
+pl_nghi = [dict(s, nghi=0.7) for s in playlist(4)]
+b.bat_dau(pl_nghi, cd, CFG, "tuychon", str(T), "mot", "wav16", "",
+          tuy_chon={"nghiDoan": 1.5, "imLangDau": True})
+b._worker.join(20)
+g = giay_wav(T / "tuychon.wav")
+ok(abs(g - (1.0 + 4 * 0.2 + 2 * 0.7 + 2 * 1.5)) < 0.05,
+   "tep THAT co 1 giay lang o dau va khoang lang moi giua doan", round(g, 2))
+ok([t["moTa"] for t in h.tien_do] == ["Đang xử lý đoạn 1/2", "Đang xử lý đoạn 1/2",
+                                      "Đang xử lý đoạn 2/2", "Đang xử lý đoạn 2/2"],
+   "tien do dem theo DOAN", [t["moTa"] for t in h.tien_do])
+h = Hung(); b = h.bo()
+chay(b, playlist(2), [3, 16], "nhaycoc")
+ok(h.tien_do[-1]["moTa"] == "Đang xử lý đoạn 2/2",
+   "doan rong bi bo: khong hien 'doan 16/2'", h.tien_do[-1]["moTa"])
+
 print("\n--- C. Xuat that ra tep WAV, khong phai dong ho gia ---")
 h = Hung(); b = h.bo()
 xong = chay(b, playlist(5), [1, 2, 3, 4, 5], "thongbao")
@@ -278,6 +328,43 @@ ok(i_goi >= 0, "batDauXuat co goi Python that trong than ham")
 ok(i_man >= 0, "batDauXuat co mo man tien do")
 ok(0 <= i_goi < i_man, "goi Python TRUOC khi mo man tien do, khong ve san man rong",
    f"goi o {i_goi}, mo man o {i_man}")
+
+print("\n--- L2. ApiMoi THAT: con so uoc tinh cua ca tai lieu ---")
+# SAU khi nhap ApiMoi, X.engine van la vat gia: chi can engine that o cau_noi_moi.
+from giaodien_moi import khoa_du_lieu
+from giaodien_moi.cau_noi_moi import ApiMoi
+khoa_du_lieu.khoa()
+api = ApiMoi()
+api.moi_dat_doan([{"kieu": "body", "chu": "Đây là câu thứ nhất khá dài để có số. " * 20,
+                   "the": "[cười]"},
+                  {"kieu": "body", "chu": ""},
+                  {"kieu": "body", "chu": "Đây là câu thứ hai khá dài để có số. " * 20}])
+goi = api.moi_goi_y_xuat("bai.txt")
+mot = so(goi["tach"]["goiY"]["mot"])
+ok(goi["ten"] == "bai" and goi["tach"]["goiY"]["moi-doan"] == "2 tệp",
+   "dem dung so doan co tieng", goi["tach"]["goiY"])
+ok(goi["coThe"] is True, "bao cho giao dien biet bai co the cam xuc")
+ok(isinstance(goi["nghiDoan"], float) and goi["nghiDoan"] > 0, "gui khoang nghi dang dung")
+ok(so(api.moi_uoc_tinh_xuat("wav24", {"nghiDoan": 3.0})["tach"]["goiY"]["mot"]) > mot,
+   "keo dai khoang lang thi con so tang theo")
+api._playlist, api._doan_cua_mau = api._dung_playlist([3])
+api._nghe_rieng = True
+rieng = api.moi_goi_y_xuat("bai.txt")["tach"]["goiY"]
+ok(abs(so(rieng["mot"]) - mot) < 0.6 and rieng["moi-doan"] == "2 tệp",
+   "dang nghe rieng MOT doan van uoc tinh ca bai", (goi["tach"]["goiY"], rieng))
+api._loai_tai_lieu = "congduc"
+ok(api.moi_goi_y_xuat("ds.txt")["nghiDoan"] is None, "danh sach ten-so khong co thanh nay")
+api._loai_tai_lieu = "vanban"
+nhan = {}
+api._bo_xuat_moi.bat_dau = lambda *a, **k: nhan.update(k)
+api._nhuong_duong_phat = lambda *a, **k: None
+api.moi_bat_dau_xuat("x", str(T), "mot", "wav16")
+ok(nhan == {}, "khong chon gi thi khong gui lua chon")
+api.moi_bat_dau_xuat("x", str(T), "mot", "wav16", {"docThe": False})
+ok(nhan.get("tuy_chon") == {"docThe": False} and "[cười]" in nhan.get("the_bo", ()),
+   "lua chon toi dung bo xuat", nhan)
+api._huy_hen_nap_truoc()
+api._don_dep()
 
 print("\n--- M. MP3 va WAV 24 bit chay THAT bang ffmpeg cua du an ---")
 ff = Path(_GOC + r"\bin\ffmpeg\bin\ffmpeg.exe") if Path(_GOC + r"\bin\ffmpeg\bin\ffmpeg.exe").exists() else Path(_GOC + r"\ffmpeg\bin\ffmpeg.exe")

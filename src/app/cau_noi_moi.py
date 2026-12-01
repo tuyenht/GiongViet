@@ -1200,18 +1200,46 @@ class ApiMoi(Api):
         # Ghi đè phần ước tính của lớp cha: ba kiểu tách của nó là của danh
         # sách công đức (một tệp / mỗi 20 mục / mỗi dòng), không phải ba kiểu
         # trong đặc tả màn hình 3.
-        goi["tach"] = xuat_moi.uoc_tinh(self._playlist, self._so_doan_co_tieng())
+        goi.update(self.moi_uoc_tinh_xuat("wav24"))
+        # Danh sách tên–số có ba khoảng nghỉ riêng (trong dòng, giữa người, giữa
+        # nhóm); một thanh "giữa các đoạn" đè lên là mất nhịp, nên không bày ra.
+        goi["nghiDoan"] = (float(self._cfg.get("nghi_doan_vb", 0.70) or 0.70)
+                           if self._loai_tai_lieu == "vanban" else None)
         return goi
 
-    def _so_doan_co_tieng(self) -> int:
-        """Số đoạn thật sự ra tiếng — đúng bằng số tệp khi chọn 'mỗi đoạn'.
+    def moi_uoc_tinh_xuat(self, dinh_dang="wav16", tuy_chon=None):
+        """Con số ước tính cho định dạng và lựa chọn đang có trên hộp xuất."""
+        playlist, ban_do = self._mau_de_uoc_tinh()
+        playlist = xuat_moi.ap_tuy_chon(playlist, ban_do, tuy_chon, THE_CAM_XUC)
+        co_the = self._loai_tai_lieu == "vanban" and any(
+            str((d or {}).get("the") or "").strip() in THE_CAM_XUC
+            for d in self._doan)
+        return {"tach": xuat_moi.uoc_tinh(
+                    playlist, len(set(ban_do)) or 1, str(dinh_dang),
+                    xuat_moi.giay_im_lang_dau(tuy_chon)),
+                "coThe": co_the}
 
-        Đếm theo _doan_cua_mau chứ không theo len(self._doan): đoạn rỗng đã bị
-        loại khỏi playlist, đếm cả chúng là hứa nhiều tệp hơn số tệp sẽ đẻ ra.
+    def _mau_de_uoc_tinh(self):
+        """Các mẩu của CẢ tài liệu, để ước tính.
+
+        Vừa bấm nghe riêng một đoạn thì _playlist chỉ còn đúng đoạn ấy; lấy nó
+        mà tính là báo cả bài dài chưa tới một câu. Không gọi moi_dat_doan để
+        dựng lại: hàm ấy dừng đọc, mà mở hộp xuất thì không có lý do gì tắt loa.
         """
-        return len(set(self._doan_cua_mau)) or 1
+        if not self._nghe_rieng or self._loai_tai_lieu != "vanban":
+            return self._playlist, self._doan_cua_mau
+        playlist, ban_do = [], []
+        for n, d in enumerate(self._doan, 1):
+            goc = str((d or {}).get("chu", ""))
+            if not goc.strip():
+                continue
+            for c in engine.tach_chunk(goc, self._cfg.get("so_ky_tu", 280)):
+                playlist.append({"text": c["raw"],
+                                 "nghi": self._tinh_khoang_nghi(c, self._cfg)})
+                ban_do.append(n)
+        return playlist, ban_do
 
-    def moi_bat_dau_xuat(self, ten, thu_muc, tach, dinh_dang):
+    def moi_bat_dau_xuat(self, ten, thu_muc, tach, dinh_dang, tuy_chon=None):
         """Xuất thật. Trả về lỗi dạng chữ, hoặc None nếu đã bắt đầu chạy.
 
         Dừng vòng đọc trước khi chạy: Speaker chỉ có MỘT worker, để hai bên
@@ -1240,7 +1268,9 @@ class ApiMoi(Api):
         he_thong.luu_tuy_chon(self._tuy_chon)
         self._bo_xuat_moi.bat_dau(
             self._playlist, self._doan_cua_mau, self._cfg,
-            str(ten), str(thu_muc), str(tach), str(dinh_dang), self._loc_am)
+            str(ten), str(thu_muc), str(tach), str(dinh_dang), self._loc_am,
+            # Chỉ gửi khi người dùng thật sự đổi gì trong hộp xuất.
+            **({"tuy_chon": tuy_chon, "the_bo": THE_CAM_XUC} if tuy_chon else {}))
         return None
 
     def moi_huy_xuat(self):
