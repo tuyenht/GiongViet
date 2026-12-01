@@ -148,7 +148,7 @@ function veNhapTuDien(S, N) {
       ${ve.map((m) => `<div class="soat__hang tudien__hang">
         <span class="tudien__c1"><strong>${esc(m.tu || '(trống)')}</strong></span>
         <span class="tudien__c2">${esc(m.doc || '(trống)')}</span>
-        <span class="tudien__c4">${m.trangThai === 'trung' && N.ghiDe ? 'Sẽ đổi' : NHAN_NHAP[m.trangThai]}${
+        <span class="tudien__c4">${m.trangThai === 'trung' && N.ghiDe ? 'Sẽ đổi, hiện đọc là' : NHAN_NHAP[m.trangThai]}${
           m.trangThai === 'loi' ? ` · dòng ${m.dong}: ${esc(m.lyDo)}`
           : m.trangThai === 'trung' ? `: “${esc(m.docCu)}”` : ''}</span>
       </div>`).join('')}

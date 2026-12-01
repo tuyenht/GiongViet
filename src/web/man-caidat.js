@@ -19,10 +19,10 @@ const CO_CHU_CHON = [[80, 'Nhỏ'], [90, 'Hơi nhỏ'], [100, 'Vừa'],
 /* Công tắc gạt. Nút thật (bàn phím bấm được) và có chữ Bật/Tắt bên cạnh: chỉ
    màu thôi thì người mắt kém không biết đang bật hay tắt. */
 const veCongTac = (data, giaTri, bat, nhan, them = '') => `
-  <button class="congtac${bat ? ' bat' : ''}" role="switch" aria-checked="${bat ? 'true' : 'false'}"
+  <button class="cdgat${bat ? ' bat' : ''}" role="switch" aria-checked="${bat ? 'true' : 'false'}"
           aria-label="${esc(nhan)}" data-${data}="${esc(giaTri)}" ${them}
-    ><span class="congtac__ranh"><span class="congtac__num"></span></span>
-    <span class="congtac__chu">${bat ? 'Bật' : 'Tắt'}</span></button>`;
+    ><span class="cdgat__ranh"><span class="cdgat__num"></span></span>
+    <span class="cdgat__chu">${bat ? 'Bật' : 'Tắt'}</span></button>`;
 
 /* Mục lục bên trái. Chỉ kê những nhóm CÓ THẬT trong trang. */
 function veMucLucCaiDat(D) {
@@ -99,9 +99,9 @@ function veNhomDichThuat(S, D) {
         <span class="caidat__goiy">Chọn công cụ xử lý dịch khi chuyển sang đọc tiếng nước ngoài.</span>
       </div>
       <div class="caidat__dieu">
-        <button class="soat__chip${dongCo === 'neural' ? ' mo' : ''}" data-cddongco="neural" title="Dịch siêu tốc 0.1s, miễn phí 0đ, không cần cấu hình tài khoản">⚡ Neural Siêu Tốc (0đ)</button>
-        <button class="soat__chip${dongCo === 'gemini' ? ' mo' : ''}" data-cddongco="gemini" title="Dịch thông minh qua Google Gemini 1.5 Flash (Có gói miễn phí 15 RPM)">🌟 Google Gemini AI</button>
-        <button class="soat__chip${dongCo === 'openai' ? ' mo' : ''}" data-cddongco="openai" title="Dịch văn học chuyên sâu qua OpenAI GPT-4o-mini">💎 OpenAI GPT-4o</button>
+        <button class="caidat__chip soat__chip${dongCo === 'neural' ? ' mo' : ''}" data-cddongco="neural" title="Dịch siêu tốc 0.1s, miễn phí 0đ, không cần cấu hình tài khoản">⚡ Neural Siêu Tốc (0đ)</button>
+        <button class="caidat__chip soat__chip${dongCo === 'gemini' ? ' mo' : ''}" data-cddongco="gemini" title="Dịch thông minh qua Google Gemini 1.5 Flash (Có gói miễn phí 15 RPM)">🌟 Google Gemini AI</button>
+        <button class="caidat__chip soat__chip${dongCo === 'openai' ? ' mo' : ''}" data-cddongco="openai" title="Dịch văn học chuyên sâu qua OpenAI GPT-4o-mini">💎 OpenAI GPT-4o</button>
       </div>
     </div>
 

@@ -5707,8 +5707,8 @@ async function nhapTuDien() {
   S.tuDienNhap = { ...nhap, dangNhap: true };     // chặn bấm đúp
   const kq = await api('moi_nhap_tu_dien', !!nhap.ghiDe, S.tuDienTim || '');
   if (!kq) {
-    dat({ ...S, tuDienNhap: nhap });
-    moBao('Chưa nhập được. Từ điển vẫn như cũ.', 'Từ điển phát âm', 0);
+    dat({ ...S, tuDienNhap: null });
+    moBao('Chưa nhập được. Hãy chọn lại tệp rồi thử lại.', 'Từ điển phát âm', 0);
     return;
   }
   duLieuTuDien = kq;
