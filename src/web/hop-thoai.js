@@ -12,43 +12,56 @@ const DINH_DANG = [
   ['mp3-320', 'MP3 320 kbps'], ['mp3-128', 'MP3 128 kbps'],
 ];
 
-/* Ba lựa chọn tách tệp. Dòng ước tính đổi theo lựa chọn — chữ lấy nguyên văn
-   từ README mục "Màn hình 3 — Giai đoạn 1". */
+/* Ba lựa chọn tách tệp. KHÔNG để con số nào ở đây: dung lượng và thời gian phụ
+   thuộc văn bản đang mở, định dạng đang chọn, nên chỉ Python tính được. Trước
+   đây ba dòng này viết cứng "11,6 MB · 27 giây" và tệp nào cũng báo đúng thế. */
 const CACH_TACH = [
-  { ma: 'mot', nhan: 'Một tệp duy nhất', goiY: '11,6 MB',
-    uoc: 'Ước tính: 1 tệp · 11,6 MB · khoảng 27 giây xử lý' },
-  { ma: 'moi-doan', nhan: 'Mỗi đoạn một tệp', goiY: '{soDoan} tệp',
-    uoc: 'Ước tính: {soDoan} tệp · tổng 11,9 MB · khoảng 34 giây xử lý' },
-  { ma: 'do-dai', nhan: 'Cắt theo độ dài', goiY: 'mỗi 10 phút một tệp',
-    uoc: 'Ước tính: 1 tệp · 11,6 MB · chưa tới 10 phút nên không cắt' },
+  { ma: 'mot', nhan: 'Một tệp duy nhất' },
+  { ma: 'moi-doan', nhan: 'Mỗi đoạn một tệp' },
+  { ma: 'do-dai', nhan: 'Cắt theo độ dài' },
 ];
 
-/** Hộp thoại xuất, giai đoạn 1 — thiết lập.
-    Ba giai đoạn đầy đủ thuộc màn hình 3; màn chính chỉ dựng giai đoạn này. */
+/** Câu ước tính cho kiểu tách đang chọn. Chưa có số thật thì nói là chưa có. */
+function chuUocTinhXuat(d) {
+  return (d.uocTinh && d.uocTinh[d.tach])
+    || 'Chưa ước tính được dung lượng và thời gian. Vẫn xuất được bình thường.';
+}
+
+/** Chú thích nhỏ cạnh từng kiểu tách. */
+function chuGoiYTach(d, ma) {
+  const g = d.uocTinh && d.uocTinh.goiY;
+  return (g && g[ma]) || '';
+}
+
+/** 0.7 → "0,7 giây" */
+const chuGiay = (v) => Number(v || 0).toFixed(1).replace('.', ',') + ' giây';
+
+/** Hộp thoại xuất, giai đoạn 1 — thiết lập. */
 function veHopXuat(d) {
   const e = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const uoc = (CACH_TACH.find((x) => x.ma === d.tach) || CACH_TACH[0]).uoc
-    .replace('{soDoan}', d.soDoan);
   const dangDich = d.ngonNgu && d.ngonNgu !== 'vi';
+  // Dữ liệu mẫu ghi sẵn "Giọng Ngọc Linh", Python trả tên trơ "Ngọc Linh".
+  const giong = !d.tenGiong ? '' : /^giọng /i.test(d.tenGiong) ? d.tenGiong : 'giọng ' + d.tenGiong;
+  const tc = d.tuyChon || {};
 
-  return `<div class="man" id="manXuat"><div class="hop">
+  return `<div class="man" id="manXuat"><div class="hop hop--xuat" role="dialog"
+       aria-modal="true" aria-labelledby="xTieuDe">
     <div class="hop__dau">
-      <div class="hop__ten">Xuất file âm thanh</div>
-      <div class="hop__phu">${e(d.tenTep)} · ${d.soDoan} đoạn · ${e(d.tenGiong)} ${dangDich ? `· <span class="vanbanghep__badge" style="font-size:10.5px;padding:1px 5px;background:rgba(0,103,192,.1);color:var(--acc);border-radius:3px">🌐 Lồng tiếng ${e(d.ngonNgu.toUpperCase())}</span>` : ''}</div>
+      <div class="hop__ten" id="xTieuDe">Xuất file âm thanh</div>
+      <div class="hop__phu">${[d.tenTep, `${d.soDoan} đoạn`, giong].filter(Boolean).map(e).join(' · ')} ${dangDich ? `· <span class="vanbanghep__badge" style="font-size:10.5px;padding:1px 5px;background:rgba(0,103,192,.1);color:var(--acc);border-radius:3px">🌐 Lồng tiếng ${e(d.ngonNgu.toUpperCase())}</span>` : ''}</div>
     </div>
-    <div class="hop__than">
+    <div class="hop__than xuat__than">
       <div class="xuat__hang">
         <div style="flex:1;min-width:0">
-          <div class="the__nhan" style="margin-bottom:6px">Tên tệp</div>
-          <div class="xuat__oten">
-            <input class="onhap" id="xTen" value="${e(d.ten)}" spellcheck="false"
-                   style="flex:1;min-width:0">
-            <span class="c-goiy" id="xDuoi">${e(d.duoi)}</span>
+          <label class="xuat__nhan" for="xTen">Tên tệp</label>
+          <div class="xuat__khung">
+            <input class="onhap" id="xTen" value="${e(d.ten)}" spellcheck="false">
+            <span class="xuat__duoi" id="xDuoi">${e(d.duoi)}</span>
           </div>
         </div>
-        <div style="width:170px;flex:none">
-          <div class="the__nhan" style="margin-bottom:6px">Định dạng</div>
+        <div style="width:150px;flex:none">
+          <label class="xuat__nhan" for="xDinhDang">Định dạng</label>
           <select class="chon" id="xDinhDang" style="width:100%">
             ${DINH_DANG.map(([m, n]) =>
               `<option value="${m}"${m === d.dinhDang ? ' selected' : ''}>${n}</option>`).join('')}
@@ -56,28 +69,51 @@ function veHopXuat(d) {
         </div>
       </div>
 
-      <div style="margin-top:14px">
-        <div class="the__nhan" style="margin-bottom:6px">Lưu vào</div>
+      <div class="xuat__khoi">
+        <div class="xuat__nhan">Lưu vào</div>
         <div class="xuat__oten">
           <span class="onhap xuat__duong" id="xThuMuc" title="${e(d.thuMuc)}">${e(d.thuMuc)}</span>
           <button class="nut nut--vien" id="xChon">Chọn…</button>
         </div>
       </div>
 
-      <div style="margin-top:14px">
-        <div class="the__nhan" style="margin-bottom:6px">Tách tệp</div>
+      <div class="xuat__khoi">
+        <div class="xuat__nhan">Tách tệp</div>
         ${CACH_TACH.map((t) => `
-          <button class="tron${t.ma === d.tach ? ' da-chon' : ''}" data-tach="${t.ma}">
+          <button class="tron${t.ma === d.tach ? ' da-chon' : ''}" data-tach="${t.ma}"
+                  aria-pressed="${t.ma === d.tach}">
             <span class="tron__vong"></span>
             <span class="tron__nhan">${t.nhan}</span>
-            <span class="tron__goiy">${t.goiY.replace('{soDoan}', d.soDoan)}</span>
+            <span class="tron__goiy" id="xGoiY_${t.ma}">${e(chuGoiYTach(d, t.ma))}</span>
           </button>`).join('')}
       </div>
+
+      ${tc.nghiDoan == null ? '' : `
+      <div class="xuat__khoi">
+        <label class="xuat__nhan xuat__nhan--doi" for="xNghi">
+          <span>Khoảng lặng giữa các đoạn</span><b id="xNghiGt">${chuGiay(tc.nghiDoan)}</b></label>
+        <input type="range" class="xuat__truot" id="xNghi" min="0" max="2" step="0.1"
+               value="${tc.nghiDoan}" aria-valuetext="${chuGiay(tc.nghiDoan)}">
+      </div>`}
+
+      <div class="xuat__khoi">
+        <label class="xuat__tich"><input type="checkbox" id="xImLang"${tc.imLangDau ? ' checked' : ''}>
+          <span>Thêm 1 giây im lặng ở đầu tệp</span></label>
+        ${!d.coThe ? '' : `
+        <label class="xuat__tich"><input type="checkbox" id="xThe"${tc.docThe === false ? '' : ' checked'}>
+          <span>Giữ thẻ cảm xúc (cười, thở dài…) trong tệp xuất</span></label>`}
+      </div>
+
+      <div class="xuat__uoc">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path
+          d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>
+        <span id="xUoc">${e(chuUocTinhXuat(d))}</span>
+      </div>
+      ${!d.loi ? '' : `<div class="xuat__loi" id="xLoi" role="alert">${e(d.loi)}</div>`}
     </div>
-    <div class="hop__chan">
-      <span class="c-goiy" style="flex:1" id="xUoc">${e(uoc)}</span>
-      <button class="nut nut--vien" id="xHuy">Huỷ</button>
-      <button class="nut nut--acc" id="xBatDau">Bắt đầu xuất</button>
+    <div class="hop__chan hop__chan--doi">
+      <button class="nut nut--acc nut--rong" id="xBatDau">Bắt đầu xuất</button>
+      <button class="nut nut--vien nut--rong" id="xHuy">Huỷ</button>
     </div>
   </div></div>`;
 }

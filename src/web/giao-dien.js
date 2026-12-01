@@ -1238,7 +1238,7 @@ function ve() {
   const KHUNG_CUON = ['#cuon', '.trai__ds', '.phai', '.roi--giong',
                       '.soat__bang', '.caidat', '.giongkho__than', '.tin',
                       '.vanbanghep__than', '.vanbanghep__preview-than',
-                      '.vanbanghep__khoi-chu'];
+                      '.vanbanghep__khoi-chu', '.xuat__than'];
   /* querySelectorAll chu khong phai $(): .vanbanghep__khoi-chu co BON o
      (dau danh sach / danh sach / xen giua / cuoi), moi o max-height 160px
      va cuon rieng. Dung $() thi chi o dau tien duoc giu cho, ba o kia van
@@ -2152,6 +2152,25 @@ function thayThe(tim, thay, tatCa) {
 
 let hopXuat = null;     // { ten, duoi, dinhDang, thuMuc, tach, … }
 
+/* Ba lối vào (nút, menu Tệp, Ctrl+E) đều qua đây, nên mọi lý do "chưa xuất
+   được" cũng nói ở đây. Trước kia văn bản trống thì bấm mục menu mà không thấy
+   gì xảy ra, còn Ctrl+E mở được hộp cả lúc nút Xuất đang khoá. */
+async function yeuCauXuat() {
+  const doan = doanDangXem(S, TAI_LIEU);
+  // Đang xuất ở phía sau thì đưa lại hộp tiến độ: đó là chỗ duy nhất có nút Huỷ.
+  if (S.exporting) return dat({ ...dongHetMenu(S), xuatGiaiDoan: 'chay' });
+  const viKhoa = !doan.length
+    ? 'Chưa có văn bản — hãy Dán văn bản hoặc Mở tệp trước' : lyDoKhoa(S);
+  if (viKhoa) {
+    dat(dongHetMenu(S));
+    return moBao(viKhoa, 'Chưa xuất được');
+  }
+  /* Con số ước tính phải là của CHÍNH tài liệu đang xem. Không ép gửi: chữ chưa
+     đổi mà gửi lại là Python dừng đọc, mở hộp xuất thì không việc gì phải tắt loa. */
+  if (coPython()) await guiDoanSangPython();
+  return moHopXuat();
+}
+
 async function moHopXuat() {
   const doan = doanDangXem(S, TAI_LIEU);
   if (!doan.length) return;
@@ -2159,6 +2178,8 @@ async function moHopXuat() {
   const g = GIONG.find((x) => x.ma === hoSoDangDung(S).giong);
 
   const goi = coPython() ? await api('moi_goi_y_xuat', ten) : null;
+  // Đợi Python mất một nhịp: người dùng kịp sang tệp khác thì thôi, đừng mở hộp nhầm.
+  if ((tenTepDangXem(S) || 'giongdoc') !== ten) return;
   hopXuat = {
     tenTep: ten,
     soDoan: doan.length,
@@ -2168,13 +2189,112 @@ async function moHopXuat() {
     dinhDang: 'wav24',
     thuMuc: (goi && goi.thu_muc) || 'Tài liệu\\GiongViet\\Export',
     tach: 'mot',
+    uocTinh: (goi && goi.tach) || null,
+    coThe: !!(goi && goi.coThe),
+    nghiGoc: goi && goi.nghiDoan != null ? goi.nghiDoan : null,
+    tuyChon: { nghiDoan: goi && goi.nghiDoan != null ? goi.nghiDoan : null,
+               imLangDau: false, docThe: true },
   };
   dat({ ...dongHetMenu(S), exportOpen: true });
+  // Mở hộp ra là gõ đè được tên ngay. Chỉ làm lúc MỞ, không làm mỗi lần vẽ lại.
+  const o = $('#xTen');
+  if (o && o.focus) { o.focus(); if (o.select) o.select(); }
+}
+
+/** Lựa chọn gửi sang Python — null khi người dùng không đổi gì so với lúc nghe. */
+function tuyChonXuat() {
+  const t = hopXuat.tuyChon || {};
+  const gui = {};
+  if (t.nghiDoan != null && t.nghiDoan !== hopXuat.nghiGoc) gui.nghiDoan = t.nghiDoan;
+  if (t.imLangDau) gui.imLangDau = true;
+  if (t.docThe === false) gui.docThe = false;
+  return Object.keys(gui).length ? gui : null;
+}
+
+/* Hỏi lại con số ước tính khi đổi định dạng hay khoảng lặng. Có SỐ LƯỢT: kéo
+   thanh trượt nhanh thì câu trả lời cũ về sau không được đè câu mới. */
+let luotUocTinh = 0;
+async function lamMoiUocTinhXuat() {
+  if (!coPython() || !hopXuat) return;
+  const luot = ++luotUocTinh;
+  const hop = hopXuat;
+  const kq = await api('moi_uoc_tinh_xuat', hop.dinhDang, tuyChonXuat());
+  if (luot !== luotUocTinh || hop !== hopXuat || !S.exportOpen) return;
+  hop.uocTinh = (kq && kq.tach) || null;
+  const o = $('#xUoc');
+  if (o) o.textContent = chuUocTinhXuat(hop);
+  CACH_TACH.forEach((t) => {
+    const p = $('#xGoiY_' + t.ma);
+    if (p) p.textContent = chuGoiYTach(hop, t.ma);
+  });
+}
+
+/* Vẽ lại lớp nổi là thay hết các ô, nên phải nhớ người dùng đang đứng ở ô nào
+   trong hộp xuất rồi trả về đúng chỗ — không thì đang gõ tên tệp mà có thông
+   báo tự tắt là con trỏ bay mất. */
+function nhoTieuDiemXuat() {
+  const o = document.activeElement;
+  if (!S.exportOpen || !o || !o.closest || !o.closest('#manXuat')) return null;
+  const than = document.querySelector('.xuat__than');
+  return { cuon: than ? than.scrollTop : 0, chon: o.id ? '#' + o.id : o.dataset && o.dataset.tach
+             ? `[data-tach="${o.dataset.tach}"]` : '',
+           dau: o.id === 'xTen' ? o.selectionStart : null,
+           cuoi: o.id === 'xTen' ? o.selectionEnd : null };
+}
+
+function traTieuDiemXuat(noi, nho) {
+  const o = nho && nho.chon ? noi.querySelector(nho.chon) : null;
+  if (!o || !o.focus) return;
+  const than = noi.querySelector('.xuat__than');
+  if (than) than.scrollTop = nho.cuon;
+  o.focus();
+  if (nho.dau != null && o.setSelectionRange) o.setSelectionRange(nho.dau, nho.cuoi);
+}
+
+/* Bàn phím trong lúc một hộp xuất đang mở. Phím tắt của màn chính KHÔNG được
+   chạy phía sau tấm che: Space bật loa, Ctrl+W đóng tệp mà người dùng chỉ nhìn
+   thấy cái hộp. Trả true là đã lo xong, nơi gọi dừng lại. */
+function phimTrongHopXuat(e) {
+  if (!S.exportOpen && !S.xuatGiaiDoan) return false;
+  if (e.altKey) return true;                       // Alt+F4 để cửa sổ tự lo
+  const o = document.activeElement || {};
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (S.exportOpen) dat({ ...S, exportOpen: false });
+    else if (S.xuatGiaiDoan === 'xong') dat({ ...S, xuatGiaiDoan: null, xuatKetQua: null });
+    else {
+      // Esc lúc đang xuất KHÔNG huỷ: mất cả buổi tổng hợp chỉ vì lỡ tay.
+      dat({ ...S, xuatGiaiDoan: null });
+      moBao('Máy vẫn đang xuất ở phía sau. Muốn huỷ thì bấm lại nút Xuất.', 'Đang xuất');
+    }
+    return true;
+  }
+  if (e.key === 'Tab') {
+    const ds = [...document.querySelectorAll('#lopnoi .hop button, #lopnoi .hop input, #lopnoi .hop select')]
+      .filter((x) => !x.disabled);
+    if (ds.length) {
+      const i = ds.indexOf(o);
+      const ke = e.shiftKey ? (i <= 0 ? ds.length - 1 : i - 1) : (i + 1) % ds.length;
+      e.preventDefault();
+      ds[ke].focus();
+    }
+    return true;
+  }
+  const trongOChu = o.tagName === 'INPUT' && o.id === 'xTen';
+  if (e.ctrlKey || e.metaKey) {
+    if (!(trongOChu && ['a', 'c', 'v', 'x', 'y', 'z'].includes(e.key.toLowerCase()))) e.preventDefault();
+    return true;
+  }
+  if (/^F\d+$/.test(e.key)) e.preventDefault();
+  // Space chỉ chặn khi không đứng trên ô hay nút nào; trên nút thì nó là "bấm".
+  if (e.key === ' ' && !['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(o.tagName)) e.preventDefault();
+  return true;
 }
 
 function veLopNoi() {
   const noi = $('#lopnoi');
   if (!noi) return;
+  const nhoXuat = nhoTieuDiemXuat();
   noi.innerHTML = (S.exportOpen && hopXuat ? veHopXuat(hopXuat) : '')
                 + (S.xuatGiaiDoan === 'chay' ? veHopDangXuat(S.xuatTienDo || {}) : '')
                 + (S.xuatGiaiDoan === 'xong' ? veHopXuatXong(S.xuatKetQua || {}) : '')
@@ -2593,6 +2713,22 @@ function veLopNoi() {
     hopXuat.dinhDang = e.target.value;
     hopXuat.duoi = e.target.value.startsWith('mp3') ? '.mp3' : '.wav';
     g('xDuoi').textContent = hopXuat.duoi;
+    lamMoiUocTinhXuat();
+  };
+  // Giữ tên vừa gõ ngay từng phím: hộp có thể vẽ lại bất cứ lúc nào.
+  g('xTen').oninput = (e) => { hopXuat.ten = e.target.value; };
+  if (g('xNghi')) g('xNghi').oninput = (e) => {
+    hopXuat.tuyChon.nghiDoan = Number(e.target.value);
+    const chu = chuGiay(hopXuat.tuyChon.nghiDoan);
+    e.target.setAttribute('aria-valuetext', chu);
+    if ($('#xNghiGt')) $('#xNghiGt').textContent = chu;
+    lamMoiUocTinhXuat();
+  };
+  if (g('xImLang')) g('xImLang').onchange = (e) => {
+    hopXuat.tuyChon.imLangDau = e.target.checked; lamMoiUocTinhXuat();
+  };
+  if (g('xThe')) g('xThe').onchange = (e) => {
+    hopXuat.tuyChon.docThe = e.target.checked; lamMoiUocTinhXuat();
   };
   g('xChon').onclick = async () => {
     const d = coPython() ? await api('chon_thu_muc') : null;
@@ -2603,8 +2739,11 @@ function veLopNoi() {
   });
   g('xBatDau').onclick = () => {
     hopXuat.ten = g('xTen').value.trim() || 'giongdoc';
+    hopXuat.loi = '';
+    g('xBatDau').disabled = true;      // bấm đúp là gọi Python hai lượt
     batDauXuat();
   };
+  traTieuDiemXuat(noi, nhoXuat);
 }
 
 /* Bấm Bắt đầu xuất: hộp chuyển sang giai đoạn 2 và ở lại đó, vì đó là chỗ
@@ -2638,10 +2777,12 @@ async function batDauXuat() {
   await guiDoanSangPython(true);
 
   const loi = await api('moi_bat_dau_xuat',
-                        hopXuat.ten, hopXuat.thuMuc, hopXuat.tach, hopXuat.dinhDang);
+                        hopXuat.ten, hopXuat.thuMuc, hopXuat.tach, hopXuat.dinhDang,
+                        ...(tuyChonXuat() ? [tuyChonXuat()] : []));
   // Python trả về chuỗi là chưa chạy được gì cả — giữ nguyên hộp giai đoạn 1
   // để người dùng sửa lựa chọn, đừng đẩy họ sang màn tiến trình rỗng.
-  if (typeof loi === 'string' && loi) { moBao(loi); return; }
+  // Nói NGAY TRONG hộp: thông báo góc nằm dưới tấm che nên nhìn không rõ.
+  if (typeof loi === 'string' && loi) { hopXuat.loi = loi; veLopNoi(); return; }
   dat({ ...S, exportOpen: false, exporting: true, phanTramXuat: 0,
         xuatGiaiDoan: 'chay', xuatKetQua: null,
         xuatTienDo: { ten, moTa: 'Đang chuẩn bị…', troiQua: '00:00', conLai: '—' } });
@@ -2665,7 +2806,7 @@ function xuatGia(ten) {
     pct.v += 12;
     if (pct.v < 100) {
       nhanTienDoXuat({
-        ten, phanTram: pct.v, moTa: `Đang xử lý mục ${Math.ceil(pct.v / 12)}/9`,
+        ten, phanTram: pct.v, moTa: `Đang xử lý đoạn ${Math.ceil(pct.v / 12)}/9`,
         troiQua: '00:0' + Math.ceil(pct.v / 12), conLai: '00:0' + (9 - Math.ceil(pct.v / 12)),
         daGhi: (pct.v / 8).toFixed(1).replace('.', ',') + ' MB',
       });
@@ -2676,7 +2817,7 @@ function xuatGia(ten) {
     nhanXuatXong({
       ten,
       thoiLuong: dinhDangThoiLuong(soGiay(doanDangXem(S, TAI_LIEU))),
-      kichThuoc: '11,6 MB', xuLy: '00:27',
+      kichThuoc: '—', xuLy: '—',
       duongDan: hopXuat.thuMuc + '\\' + ten, thuMuc: hopXuat.thuMuc,
     });
   }, 250);
@@ -2745,7 +2886,7 @@ const LENH = {
   'Mở tệp…': () => moTep(),
   'Mở từ Google Docs…': () => moGoogleDocs(),
   'Mở danh sách tên và số…': () => moDanhSach(),
-  'Xuất file âm thanh': () => moHopXuat(),
+  'Xuất file âm thanh': () => yeuCauXuat(),
   'Thu gọn phụ đề': () => dat({ ...S, phuDeThuGon: !S.phuDeThuGon }),
   'Ẩn phụ đề': () => dat({ ...S, anPhuDe: true }),
   'Chuyển phụ đề': () => dat({ ...S, anPhuDe: !S.anPhuDe }),
@@ -3064,9 +3205,9 @@ document.addEventListener('click', async (e) => {
       : 'Chưa có văn bản — hãy Dán văn bản hoặc Mở tệp trước');
     return moBao(vi || 'Chưa dùng được lúc này', 'Chưa dùng được');
   }
-  if (t('#nutXuat'))            return moHopXuat();
+  if (t('#nutXuat'))            return yeuCauXuat();
   if (t('#bDong'))              return dat({ ...S, toast: false });
-  if (t('#bMoThuMuc'))          { if (coPython()) api('mo_thu_muc', hopXuat && hopXuat.thuMuc);
+  if (t('#bMoThuMuc'))          { if (coPython()) api('mo_thu_muc', (S.toast || {}).thuMuc);
                                   return dat({ ...S, toast: false }); }
   if (t('#nutNghe')) {
     if (S.view === 'dang_doc') return LENH['Tạm dừng']();
@@ -4300,6 +4441,7 @@ document.addEventListener('keydown', (e) => {
   // BẢO VỆ BỘ GÕ TIẾNG VIỆT (UniKey / EVKey / Windows Telex):
   // Khi đang ghép dấu hoặc gõ phím tổ hợp IME, tuyệt đối không can thiệp sự kiện.
   if (e.isComposing || e.keyCode === 229 || dangGoIME) return;
+  if (phimTrongHopXuat(e)) return;
 
   /* isContentEditable PHẢI có ở đây. Vùng chữ gõ thẳng không phải INPUT cũng
      không phải TEXTAREA, thiếu nó là phím tắt toàn cục nuốt mất phím Space -
@@ -4416,7 +4558,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'v') { e.preventDefault(); return danVanBan(); }
   if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); return moTep(); }
   if (e.ctrlKey && e.key.toLowerCase() === 'e') {
-    e.preventDefault(); return moHopXuat();
+    e.preventDefault(); return yeuCauXuat();
   }
   const c = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
