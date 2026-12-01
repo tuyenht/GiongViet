@@ -3955,44 +3955,7 @@ document.addEventListener('input', (e) => {
     _timGiongTimer = setTimeout(() => {
       _timGiongTimer = null;
       const thanEl = document.querySelector('.giongkho__than');
-      if (thanEl && typeof veManGiong === 'function') {
-        const coSan = (duLieuGiong && duLieuGiong.coSan) || [];
-        const cuaToi = (duLieuGiong && duLieuGiong.cuaToi) || [];
-        const loc = S.giongLoc || 'tatca';
-        const gioi = S.giongGioi || 'Tất cả';
-        const tim = (S.giongTim || '').trim().toLowerCase();
-        const dsNgonNguLoc = S.giongNgonNgu || [];
-        const laNam = (g) => {
-          if (/\(nam\)/i.test(g.ten)) return true;
-          const moTa = (g.moTa || '').replace(/miền\s+nam/gi, '');
-          return /\bnam\b/i.test(moTa);
-        };
-        const laNu = (g) => {
-          if (/\(nữ\)/i.test(g.ten)) return true;
-          return /\bnữ\b/i.test(g.moTa || '');
-        };
-        const hop = (g) => {
-          if (loc === 'dangu' && !g.daNgonNgu) return false;
-          if (gioi === 'Nam' && !laNam(g)) return false;
-          if (gioi === 'Nữ' && !laNu(g)) return false;
-          if (dsNgonNguLoc.length > 0) {
-            if (!g.daNgonNgu && !dsNgonNguLoc.includes('vi')) return false;
-          }
-          if (!tim) return true;
-          return `${g.ten} ${g.moTa} ${g.phu}`.toLowerCase().includes(tim);
-        };
-        const nhomCuaToi = loc === 'cosan' ? [] : cuaToi.filter(hop);
-        const nhomCoSan = loc === 'cuatoi' ? [] : coSan.filter(hop);
-        thanEl.innerHTML = `
-          ${loc !== 'cosan' ? `<div class="giongkho__nhan">Giọng của tôi</div>
-            <div class="giongkho__luoi">${nhomCuaToi.map((g) => veTheGiong(g)).join('')}
-              ${veTheNhanBan(S)}</div>` : ''}
-          ${nhomCoSan.length && loc !== 'cuatoi' ? `<div class="giongkho__nhan">Giọng có sẵn</div>
-            <div class="giongkho__luoi">${nhomCoSan.map((g) => veTheGiong(g)).join('')}</div>` : ''}
-          ${!nhomCuaToi.length && !nhomCoSan.length
-            ? '<div class="giongkho__trong">Không tìm thấy giọng nào khớp.</div>' : ''}
-        `;
-      }
+      if (thanEl) thanEl.innerHTML = veThanGiong(S, duLieuGiong);
     }, 120);
     return;
   }

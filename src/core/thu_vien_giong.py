@@ -10,7 +10,9 @@ không vẽ sóng - thà để trống còn hơn vẽ một hình bịa ra.
 """
 
 import array
+import re
 import shutil
+import unicodedata
 import wave
 from pathlib import Path
 
@@ -98,6 +100,25 @@ def _cho_trong() -> str:
         return "—"
 
 
+def gioi_cua(ten: str, gioi_danh_muc: str, rieng: bool) -> str:
+    """"Nam", "Nữ", hoặc "" khi không biết.
+
+    Nhãn ghi sau tên ("Quỳnh Anh (Nữ)") là của chính giọng ấy nên thắng danh
+    mục: giọng nằm ngoài danh mục thì tra_cuu_thong_tin_giong trả mặc định
+    "Nam", và thẻ của một giọng nữ bị dán nhãn nam.
+
+    Giọng riêng KHÔNG hỏi danh mục: mã rieng_00N luôn rơi vào mặc định đó. Người
+    dùng không ghi giới tính vào tên thì trả rỗng, đừng đoán.
+    """
+    sach = unicodedata.normalize("NFC", str(ten or ""))
+    m = re.search(r"\(\s*(nam|nữ)\s*(?:[)·,-]|miền)", sach, re.IGNORECASE)
+    if m:
+        return "Nam" if m.group(1).lower() == "nam" else "Nữ"
+    if rieng:
+        return ""
+    return gioi_danh_muc if gioi_danh_muc in ("Nam", "Nữ") else ""
+
+
 def du_lieu(voices: list, dang_dung: str) -> dict:
     """voices: danh sách đã qua du_lieu.danh_sach_giong (có ten, mo_ta, rieng)."""
     from src.core import danh_muc_giong
@@ -111,7 +132,12 @@ def du_lieu(voices: list, dang_dung: str) -> dict:
             continue
         da_co.add(vid)
 
-        info = danh_muc_giong.tra_cuu_thong_tin_giong(vid)
+        info = dict(danh_muc_giong.tra_cuu_thong_tin_giong(vid))
+        # "Toàn quốc" là chữ lấp chỗ trống của danh mục. Mô tả từ mô hình mà có
+        # ghi miền thì đó mới là miền thật.
+        mien = str(v.get("mo_ta") or "").split("·")[0].strip()
+        if info["vung"] == "Toàn quốc" and mien.lower().startswith("miền "):
+            info["vung"] = mien
 
         the = {
             "id": vid,
@@ -120,7 +146,7 @@ def du_lieu(voices: list, dang_dung: str) -> dict:
             "phongCach": info["phong_cach"],
             "khuyenDung": info["khuyen_dung"],
             "vung": info["vung"],
-            "gioi": info["gioi"],
+            "gioi": gioi_cua(v["ten"], info["gioi"], v["rieng"]),
             "dangDung": vid == dang_dung or str(dang_dung).startswith(str(vid)),
             "rieng": v["rieng"],
             "song": [],

@@ -61,15 +61,56 @@ const DS_LOC_NGON_NGU = [
   { ma: 'tr', ten: 'Tiếng Thổ Nhĩ Kỳ (Türkçe)', co: '🇹🇷', nhom: 'Nam Á & Trung Đông', alias: ['tr', 'turkey', 'turkish', 'thonhiky'] },
 ];
 
-const laNam = (g) => {
-  const full = (String(g.ten || '') + ' ' + String(g.moTa || '') + ' ' + String(g.phu || '')).replace(/miền\s+nam/gi, '');
-  return /\bnam\b/i.test(full);
-};
+/* Giới tính của một giọng: 'Nam' · 'Nữ' · '' khi không biết.
 
-const laNu = (g) => {
-  const full = (String(g.ten || '') + ' ' + String(g.moTa || '') + ' ' + String(g.phu || ''));
-  return /\bnữ\b/i.test(full);
-};
+   Python đã trả sẵn trường `gioi` thì dùng nó; chỉ dò chữ khi trường ấy trống.
+   KHÔNG dùng \b quanh chữ có dấu: trong JavaScript "ữ" không phải ký tự từ,
+   nên /\bnữ\b/ không bao giờ khớp và bộ lọc Nữ từng ra danh sách rỗng. Tách
+   thành từng từ rồi so thì không mắc bẫy đó. */
+function gioiCua(g) {
+  if (g.gioi === 'Nam' || g.gioi === 'Nữ') return g.gioi;
+  const tu = `${g.ten || ''} ${g.moTa || ''} ${g.phu || ''}`
+    .normalize('NFC').toLowerCase()
+    .replace(/(miền|việt)\s+nam/g, ' ')
+    .split(/[^\p{L}]+/u);
+  if (tu.includes('nữ')) return 'Nữ';
+  return tu.includes('nam') ? 'Nam' : '';
+}
+
+/* Bộ lọc dùng chung cho lần vẽ cả màn và lần vẽ lại riêng phần thân lúc gõ tìm. */
+function locGiong(S, D) {
+  const cuaToi = (D && D.cuaToi) || [];
+  const coSan = (D && D.coSan) || [];
+  const loc = S.giongLoc || 'tatca';
+  const gioi = S.giongGioi || 'Tất cả';
+  const tim = (S.giongTim || '').trim().toLowerCase();
+  const dsNgonNguLoc = S.giongNgonNgu || [];
+  const hop = (g) => {
+    if (loc === 'dangu' && !g.daNgonNgu) return false;
+    if (gioi !== 'Tất cả' && gioiCua(g) !== gioi) return false;
+    if (dsNgonNguLoc.length > 0) {
+      if (!g.daNgonNgu && !dsNgonNguLoc.includes(g.ngonNgu || 'vi')) return false;
+    }
+    if (!tim) return true;
+    return `${g.ten} ${g.moTa} ${g.phu}`.toLowerCase().includes(tim);
+  };
+  return {
+    cuaToi: loc === 'cosan' ? [] : cuaToi.filter(hop),
+    coSan: loc === 'cuatoi' ? [] : coSan.filter(hop),
+  };
+}
+
+function veThanGiong(S, D) {
+  const loc = S.giongLoc || 'tatca';
+  const { cuaToi, coSan } = locGiong(S, D);
+  return `${loc !== 'cosan' ? `<div class="giongkho__nhan">Giọng của tôi</div>
+        <div class="giongkho__luoi">${cuaToi.map((g) => veTheGiong(g, S)).join('')}
+          ${veTheNhanBan(S)}</div>` : ''}
+      ${coSan.length && loc !== 'cuatoi' ? `<div class="giongkho__nhan">Giọng có sẵn</div>
+        <div class="giongkho__luoi">${coSan.map((g) => veTheGiong(g, S)).join('')}</div>` : ''}
+      ${!cuaToi.length && !coSan.length
+        ? '<div class="giongkho__trong">Không tìm thấy giọng nào khớp.</div>' : ''}`;
+}
 
 function veManGiong(S, D) {
   if (!D) {
@@ -80,23 +121,10 @@ function veManGiong(S, D) {
   const coSan = D.coSan || [];
   const loc = S.giongLoc || 'tatca';
   const gioi = S.giongGioi || 'Tất cả';
-  const tim = (S.giongTim || '').trim().toLowerCase();
   const timLang = (S.timLang || '').trim().toLowerCase();
   const dsNgonNguLoc = S.giongNgonNgu || [];
   const soDaNgu = cuaToi.concat(coSan).filter((g) => g.daNgonNgu).length;
 
-  const hop = (g) => {
-    if (loc === 'dangu' && !g.daNgonNgu) return false;
-    if (gioi === 'Nam' && !laNam(g)) return false;
-    if (gioi === 'Nữ' && !laNu(g)) return false;
-    if (dsNgonNguLoc.length > 0) {
-      if (!g.daNgonNgu && !dsNgonNguLoc.includes(g.ngonNgu || 'vi')) return false;
-    }
-    if (!tim) return true;
-    return `${g.ten} ${g.moTa} ${g.phu}`.toLowerCase().includes(tim);
-  };
-  const nhomCuaToi = loc === 'cosan' ? [] : cuaToi.filter(hop);
-  const nhomCoSan = loc === 'cuatoi' ? [] : coSan.filter(hop);
   const tong = cuaToi.length + coSan.length;
 
   const nhanNgonNgu = dsNgonNguLoc.length === 0
@@ -161,13 +189,7 @@ function veManGiong(S, D) {
     </div>
 
     <div class="giongkho__than">
-      ${loc !== 'cosan' ? `<div class="giongkho__nhan">Giọng của tôi</div>
-        <div class="giongkho__luoi">${nhomCuaToi.map((g) => veTheGiong(g, S)).join('')}
-          ${veTheNhanBan(S)}</div>` : ''}
-      ${nhomCoSan.length && loc !== 'cuatoi' ? `<div class="giongkho__nhan">Giọng có sẵn</div>
-        <div class="giongkho__luoi">${nhomCoSan.map((g) => veTheGiong(g, S)).join('')}</div>` : ''}
-      ${!nhomCuaToi.length && !nhomCoSan.length
-        ? '<div class="giongkho__trong">Không tìm thấy giọng nào khớp.</div>' : ''}
+      ${veThanGiong(S, D)}
     </div>
 
     <div class="giongkho__chan">
@@ -194,12 +216,11 @@ function layThongTinGiongChiTiet(g) {
   }
 
   // 2. Xác định Giới tính & Vùng miền
-  let tagGioiVung = g.gioi ? `${g.gioi === 'Nữ' ? '👩' : '👨'} ${g.gioi} · ${g.vung || 'Toàn quốc'}` : 'Giọng đọc AI';
+  let tagGioiVung = g.rieng ? 'Giọng của tôi' : 'Giọng đọc';
   let icon = '🎙️';
   let cls = 'the-giong__avatar--tunhien';
 
-  const laNam = (g.gioi === 'Nam') || (ten + ' ' + phuTrongNgoac).toLowerCase().includes('nam') || fullText.includes('nam ') || fullText.includes('nam·') || fullText.includes('(nam)');
-  const laNu = (g.gioi === 'Nữ') || (ten + ' ' + phuTrongNgoac).toLowerCase().includes('nữ') || fullText.includes('nữ');
+  const gioi = gioiCua(g);
 
   let vung = g.vung || '';
   if (!vung) {
@@ -208,11 +229,11 @@ function layThongTinGiongChiTiet(g) {
     else if (fullText.includes('miền trung') || fullText.includes('huế') || fullText.includes('đà nẵng') || fullText.includes('trung')) vung = 'Miền Trung';
   }
 
-  if (laNu) {
+  if (gioi === 'Nữ') {
     tagGioiVung = vung ? `👩 Nữ · ${vung}` : '👩 Giọng Nữ';
     icon = '👩';
     cls = 'the-giong__avatar--nu';
-  } else if (laNam) {
+  } else if (gioi === 'Nam') {
     tagGioiVung = vung ? `👨 Nam · ${vung}` : '👨 Giọng Nam';
     icon = '👨';
     cls = 'the-giong__avatar--nam';
@@ -400,6 +421,6 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { veManGiong, veTheGiong, LOC_GIONG, LOC_GIOI, DS_LOC_NGON_NGU };
+  module.exports = { veManGiong, veTheGiong, veThanGiong, locGiong, gioiCua, LOC_GIONG, LOC_GIOI, DS_LOC_NGON_NGU };
 }
 
