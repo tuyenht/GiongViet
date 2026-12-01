@@ -2814,8 +2814,10 @@ const LENH = {
     const i = S.profiles.length;
     dungPhat();
     // Mẫu ghép đi theo hồ sơ: cất của hồ sơ cũ, hồ sơ mới nhận bản ban đầu.
-    vbgGhiNho(S.profile);
-    vbgDoiSang(i);
+    if (typeof vbgDoiSang === 'function') {
+      vbgGhiNho(S.profile);
+      vbgDoiSang(i);
+    }
     dat({
       ...dongHetMenu(S),
       profiles: [...S.profiles, moi],
@@ -3625,7 +3627,7 @@ document.addEventListener('click', async (e) => {
       activeMoi[i] = S.activeByProfile[oldIdx] || 0;
     });
     dungPhat();
-    vbgXoaHoSo(idx, S.profile, newProfileIdx);
+    if (typeof vbgXoaHoSo === 'function') vbgXoaHoSo(idx, S.profile, newProfileIdx);
     dat({
       ...S,
       profiles: profilesMoi,
