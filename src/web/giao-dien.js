@@ -634,7 +634,7 @@ const veRong = () => {
     <div class="rong__icon">${ic('danto', 52)}</div>
     <div class="rong__ten">Dán văn bản vào đây để bắt đầu</div>
     <div class="rong__phu">
-      Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .rtf vào cửa sổ này.<br>
+      Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .xlsx vào cửa sổ này.<br>
       Hồ sơ đang chọn: <b>${esc(h.ten)}</b> — ${esc(g ? g.ten : '')}.
     </div>
     <div class="rong__nut">
@@ -2092,6 +2092,69 @@ async function moDanhSach() {
   if (!coPython()) { moBao('Mở danh sách cần chạy bằng GiongViet.'); return; }
   datTaiLieu(await api('moi_mo_danh_sach'));
 }
+
+/* KÉO THẢ TỆP. Không chặn thì WebView2 rời hẳn giao diện để mở tệp ấy như một
+   trang web, và người dùng không có nút nào để quay về. Nên chặn ở MỌI màn, còn
+   mở tệp thì chỉ ở màn hình chính. Chỉ đụng khi đang kéo TỆP: kéo một đoạn chữ
+   trong bài là việc của trình duyệt. */
+let dangKeoTep = false;
+const laKeoTep = (e) =>
+  Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+
+/** Vì sao lúc này chưa nhận tệp thả; rỗng = nhận được. */
+function lyDoKhongNhanTha() {
+  if (S.man !== 'chinh' && S.man !== 'soat') return 'Hãy quay lại màn hình chính rồi thả tệp.';
+  if (S.exportOpen || S.hopTin || S.gdocOpen || S.dayTuOpen)
+    return 'Hãy đóng hộp đang mở rồi thả tệp.';
+  if (!coPython()) return 'Thả tệp cần chạy bằng GiongViet.py.';
+  return '';
+}
+
+function thoiKeoTep() {
+  dangKeoTep = false;
+  delete document.documentElement.dataset.keoTha;
+}
+
+async function moTepTha(danhSach) {
+  const vi = lyDoKhongNhanTha();
+  if (vi) { moBao(vi); return; }
+  const tep = Array.from(danhSach || []);
+  if (!tep.length) return;
+  try {
+    window.chrome.webview.postMessageWithAdditionalObjects('FilesDropped', danhSach);
+  } catch (loi) {
+    moBao('Chưa lấy được tệp vừa thả. Hãy bấm Mở tệp rồi chọn tệp đó.');
+    return;
+  }
+  const hong = [];
+  for (const t of tep.map((x) => x.name)) {
+    let kq;
+    try { kq = await api('moi_mo_tep_tha', t); } catch (loi) { kq = null; }
+    if (!kq || kq.loi) { hong.push(`${t}: ${(kq && kq.loi) || 'chưa mở được.'}`); continue; }
+    // Hàng đang xem có chữ thì mở ở hàng MỚI, không đè lên bài đang soạn.
+    if (tenTepDangXem(S) || doanDangXem(S, TAI_LIEU).length) chuyenSang(themTab(S));
+    datTaiLieu(kq);
+  }
+  if (hong.length) moBao(hong.join(' '), 'Chưa mở được tệp', 0);
+}
+
+document.addEventListener('dragover', (e) => {
+  if (!laKeoTep(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = lyDoKhongNhanTha() ? 'none' : 'copy';
+  if (dangKeoTep) return;
+  dangKeoTep = true;
+  if (coPython()) Promise.resolve(api('moi_bat_keo_tha')).catch(() => {});
+  if (!lyDoKhongNhanTha()) document.documentElement.dataset.keoTha = '1';
+});
+// relatedTarget rỗng = con trỏ ra khỏi cửa sổ; khác rỗng chỉ là sang ô bên cạnh.
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) thoiKeoTep(); });
+document.addEventListener('drop', (e) => {
+  if (!laKeoTep(e)) return;
+  e.preventDefault();
+  thoiKeoTep();
+  return moTepTha(e.dataTransfer.files);
+});
 
 // ---------------------------------------------------------------- tìm và thay thế
 

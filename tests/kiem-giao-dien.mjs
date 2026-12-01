@@ -1032,7 +1032,7 @@ ok(co('1 chỗ cần chú ý'), 'Cần chú ý đổi theo tài liệu');
 console.log('\n--- M. Trạng thái rỗng ---');
 chay('dat(themTab(S))');
 ok(co('Dán văn bản vào đây để bắt đầu'), 'tiêu đề trạng thái rỗng');
-ok(co('Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .rtf vào cửa sổ này.'), 'copy nguyên văn');
+ok(co('Nhấn Ctrl+V, hoặc kéo thả tệp .txt, .docx, .xlsx vào cửa sổ này.'), 'câu mời chỉ nêu loại tệp đọc được thật');
 ok(!co('Nghe toàn bộ'), 'chưa có văn bản → cặp Nghe/Xuất ẨN HẲN');
 ok(co('data-lenh="Soát văn bản" disabled') || co('Soát văn bản</span></button>'),
    'công cụ phụ thuộc văn bản chuyển màu mờ');
@@ -1453,6 +1453,70 @@ for (const cheDo of ['congduc', 'vanban']) {
      chay('S.toast && S.toast.ten'));
 }
 tatPython();
+
+// ---------------------------------------------------------------- kéo thả tệp
+console.log('\n[T] Kéo thả tệp vào cửa sổ');
+{
+  const daGui = [];
+  const tha = (type, files = [], types = ['Files']) => {
+    const e = { relatedTarget: null, daChan: false, dataTransfer: { types, files },
+                preventDefault() { this.daChan = true; } };
+    const xong = batSuKien[type](e);
+    return { e, xong };
+  };
+  ctx.window.chrome = { webview: {
+    postMessageWithAdditionalObjects: (m, ds) => daGui.push([m, ds.length]) } };
+  chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k]); chuaLuu.clear()');
+  chay("dat({ ...S, man: 'chinh', hopTin: null, exportOpen: false, profile: 0, nhanTep: {},"
+       + " tabsByProfile: { ...S.tabsByProfile, 0: ['cu.txt'] },"
+       + ' activeByProfile: { ...S.activeByProfile, 0: 0 } })');
+  chay("TAI_LIEU['cu.txt'] = { doan: [{ kieu: 'p', chu: 'BAI CU' }], chuY: { tomTat: '', loai: [] } }");
+  batPython({
+    moi_bat_keo_tha: () => ({ ok: true }),
+    moi_mo_tep_tha: (ten) => (ten.endsWith('.rtf') ? { loi: 'Chưa đọc được loại tệp này.' }
+      : { ten, duongDan: 'D:/' + ten, doan: [{ kieu: 'p', chu: 'TRONG ' + ten }] }),
+  });
+
+  const keoChu = tha('dragover', [], ['text/plain']);
+  ok(!keoChu.e.daChan, 'kéo một đoạn chữ trong bài thì để nguyên cho trình duyệt');
+  const keo = tha('dragover');
+  ok(keo.e.daChan && keo.e.dataTransfer.dropEffect === 'copy',
+     'kéo tệp: chặn trình duyệt và báo thả được');
+  ok(JSON.stringify(pyDaGoi).includes('moi_bat_keo_tha'),
+     'kéo tệp: bật đường hứng bên Python');
+  ok(ctx.document.documentElement.dataset.keoTha === '1', 'kéo tệp: hiện viền báo');
+
+  const r = tha('drop', [{ name: 'a.txt' }, { name: 'b.docx' }]);
+  await r.xong;
+  ok(r.e.daChan, 'thả tệp: KHÔNG để WebView2 mở tệp thành trang web');
+  ok(daGui.length === 1 && daGui[0][0] === 'FilesDropped' && daGui[0][1] === 2,
+     'thả tệp: gửi chính đối tượng tệp sang pywebview', JSON.stringify(daGui));
+  ok(!ctx.document.documentElement.dataset.keoTha, 'thả xong: tắt viền báo');
+  ok(JSON.stringify(chay('tabDangMo(S)')) === JSON.stringify(['cu.txt', 'a.txt', 'b.docx']),
+     'mỗi tệp một hàng mới, bài đang soạn còn nguyên', JSON.stringify(chay('tabDangMo(S)')));
+  ok(/TRONG b.docx/.test(chay("JSON.stringify(doanDangXem(S, TAI_LIEU))")), 'màn hình hiện đúng tệp vừa thả');
+
+  const soHang = chay('tabDangMo(S).length');
+  await tha('drop', [{ name: 'c.rtf' }]).xong;
+  ok(chay('tabDangMo(S).length') === soHang, 'tệp không đọc được thì KHÔNG mở thêm hàng');
+  ok(coNoi('Chưa đọc được loại tệp này'), 'và nói rõ vì sao');
+
+  chay("dat({ ...S, man: 'giong', toast: false })");
+  const sai = tha('drop', [{ name: 'd.txt' }]);
+  await sai.xong;
+  ok(sai.e.daChan && chay('tabDangMo(S).length') === soHang && /màn hình chính/.test(chay('S.toast.ten')),
+     'ở màn khác: vẫn chặn trình duyệt, không mở tệp, có chỉ đường');
+  chay("dat({ ...S, man: 'chinh', toast: false })");
+  delete ctx.window.chrome;
+  await tha('drop', [{ name: 'e.txt' }]).xong;
+  ok(/Mở tệp/.test(chay('S.toast.ten')), 'máy không có đường gửi tệp thì chỉ sang nút Mở tệp');
+
+  chay('Object.keys(TAI_LIEU).forEach((k) => delete TAI_LIEU[k])');
+  chay("dat({ ...S, toast: false, tabsByProfile: { ...S.tabsByProfile, 0: [''] },"
+       + ' activeByProfile: { ...S.activeByProfile, 0: 0 } })');
+  ok(co('kéo thả tệp') && !co('.rtf'), 'màn trống không hứa loại tệp không đọc được');
+  tatPython();
+}
 
 console.log(`\n${loi === 0 ? 'XANH — khớp hết' : `ĐỎ — ${loi} chỗ lệch`}`);
 process.exit(loi ? 1 : 0);
