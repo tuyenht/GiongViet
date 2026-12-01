@@ -203,6 +203,19 @@ ok(!/soat-wavy/.test(K.html.goc), 'đang đọc thì không gạch — để nh�
 chay("dat({ ...S, view: 'san_sang', man: 'chinh' })");
 ok(!/soat-wavy|doan__loai/.test(K.html.goc), 'đóng bảng thì hết gạch');
 
+console.log('--- E2. Bài dài không làm máy treo ---');
+await moi('dai.txt', [...Array(1500)].map((_, i) =>
+  `Đoạn ${i} ${'chữ nghĩa dài dòng '.repeat(12)} TU${i % 300}`));
+bat({ moi_soat: () => ketQua([...Array(300)].map((_, i) => vd('viettat', i + 1, 'TU' + i))) });
+await mo();
+const batDau = Date.now();
+chay('ve()');
+const giayVe = (Date.now() - batDau) / 1000;
+console.log(`       vẽ 1.500 đoạn, 300 chữ viết tắt: ${giayVe} giây (mong dưới 1)`);
+ok(/soat-wavy-err">TU7</.test(K.html.goc), 'bài dài vẫn gạch đúng chữ');
+ok(giayVe < 6, 'vẽ lại không treo (từng mất 18 giây)', String(giayVe));
+chay("dat({ ...S, man: 'chinh' })");
+
 console.log('\n--- F. Thẻ Cần chú ý ---');
 await moi('a.txt', ['Tổ XKLĐ họp.', 'Gọi ☎ cho khu TĐC.']);
 const the = () => K.html.goc.slice(K.html.goc.indexOf('>Cần chú ý</div>'));

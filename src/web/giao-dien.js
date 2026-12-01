@@ -548,7 +548,7 @@ function veCotTrai() {
 function veVungDoc() {
   const doan = doanDangXem(S, TAI_LIEU);
   if (!doan.length) return `<div class="doc">${veRong()}</div>`;
-  ketQuaDangVe = S.man === 'soat' && S.view !== 'dang_doc' ? ketQuaSoat() : null;
+  ketQuaDangVe = S.man === 'soat' && S.view !== 'dang_doc' ? tomTatSoat(S, ketQuaSoat()).conLai : null;
 
   return `
   <div class="doc">
@@ -604,8 +604,8 @@ function veDoan(d, n) {
   /* Đang đọc thì không gạch: nhịp tô chữ bọc lại từng chữ trong ô này. */
   let chuHien = esc(d.chu);
   let nhanSoat = '';
-  if (ketQuaDangVe) {
-    const dau = dauSoatCuaDoan(S, ketQuaDangVe, n, d.chu);
+  if (ketQuaDangVe && ketQuaDangVe.length) {
+    const dau = dauSoatCuaDoan(ketQuaDangVe, n, d.chu);
     nhanSoat = dau.nhan;
     if (dau.muc.length) chuHien = danhDauChu(d.chu, dau.muc);
   }
@@ -5418,7 +5418,7 @@ let dauSoat = '';
 let gioSoat = '';
 let dauSoatHong = '';        // văn bản mà lần soát gần nhất không xong
 let dangHenSoat = false;
-let ketQuaDangVe = null;     // kết quả dùng cho lần vẽ đang chạy
+let ketQuaDangVe = null;     // những chỗ còn lại, dùng cho lần vẽ đang chạy
 
 const dauVanBan = () => [S.profile, S.activeByProfile[S.profile], tenTepDangXem(S),
   JSON.stringify(doanDangXem(S, TAI_LIEU).map((d) => d.chu))].join('|');

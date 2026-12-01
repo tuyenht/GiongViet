@@ -93,9 +93,11 @@ function danhDauChu(chu, muc) {
 
     Chữ viết tắt thì gạch ở MỌI đoạn có nó: bảng gộp mỗi chữ thành một mục và chỉ
     ghi đoạn đầu tiên, mà đoạn nào có chữ ấy thì máy cũng đọc sai. */
-function dauSoatCuaDoan(S, D, n, chu) {
-  const cua = tomTatSoat(S, D).conLai.filter((v) => v.doan === n
-    || (v.loai === 'viettat' && danhDauChu(chu, [{ chu: v.tu }]).includes('soat-wavy')));
+function dauSoatCuaDoan(conLai, n, chu) {
+  const cua = conLai.filter((v) => v.doan === n
+    // Hỏi có-mặt trước: 1.500 đoạn × 300 chữ mà dò từng ký tự là treo 18 giây mỗi lần vẽ.
+    || (v.loai === 'viettat' && String(chu).includes(v.tu)
+        && danhDauChu(chu, [{ chu: v.tu }]).includes('soat-wavy')));
   const muc = cua.flatMap((v) => (v.danhDau || (v.tu ? [v.tu] : []))
     .map((c) => ({ chu: c, nang: v.muc === 'nang' })));
   const ten = [...new Set(cua.map((v) => TEN_LOAI_SOAT[v.loai] || v.loai))].join(' · ');
