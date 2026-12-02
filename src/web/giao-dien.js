@@ -1396,7 +1396,9 @@ function thongKeTaiLieu(S, TAI_LIEU) {
     tongTu += tu;
   });
   const h = hoSoDangDung(S);
-  const heSo = Math.max(0.5, Math.min(2.0, (100 + (h.tocDo || 0)) / 100));
+  // Thanh Tốc độ cất ở h.chinh.tocDo; đọc h.tocDo thì ước tính không bao giờ đổi theo thanh.
+  const tocDo = (h.chinh ? h.chinh.tocDo : h.tocDo) || 0;
+  const heSo = Math.max(0.5, Math.min(2.0, (100 + tocDo) / 100));
   const giayUocTinh = Math.round((tongTu / (145 * heSo)) * 60);
   const phut = Math.floor(giayUocTinh / 60);
   const giay = giayUocTinh % 60;

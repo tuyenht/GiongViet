@@ -18,6 +18,24 @@
 > | Cài đặt (21) | 5 | 2 | 14 | 0 |
 > | **Tổng (233)** | **61** | **52** | **119** | **1** |
 >
+> **SAU ĐỢT SỬA SONG SONG (2/12, sáng)** — đối chiếu độc lập lần hai trên mã đã gộp, vẫn
+> bằng đọc mã, người soát không đọc báo cáo của người sửa:
+>
+> | Màn | Xong | Một phần | Còn | Không rõ |
+> |---|---|---|---|---|
+> | Màn hình chính (70) | 58 | 7 | 4 | 1 |
+> | Soát văn bản (21) | 16 | 4 | 1 | 0 |
+> | Thư viện giọng (38) | 20 | 11 | 7 | 0 |
+> | Xuất file âm thanh (18) | 17 | 1 | 0 | 0 |
+> | Văn bản ghép (45) | 41 | 3 | 0 | 1 |
+> | Từ điển phát âm (20) | 15 | 2 | 3 | 0 |
+> | Cài đặt (21) | 12 | 2 | 7 | 0 |
+> | **Tổng (233)** | **179** | **30** | **22** | **2** |
+>
+> Mức chặn: 13 xong · 2 một phần (đăng nhập Google; bộ khuôn mẫu chưa trùng sáu khuôn
+> thiết kế). Không dòng nào đi lùi. Chi tiết: `docs/plans/xu-ly-doi-chieu/soat-lai-261202-sau/`.
+> Bảng ngay dưới đây là số TRƯỚC đợt sửa.
+>
 > Mức **chặn**: 15 dòng → 7 xong · 8 một phần (đều ở Văn bản ghép) · 0 còn nguyên.
 > Trạng thái từng dòng kèm tệp:dòng hiện tại nằm ở
 > `docs/plans/xu-ly-doi-chieu/soat-lai-261202/` (ba tệp). Thứ tự việc còn lại nằm ở đầu

@@ -245,6 +245,12 @@ if exist "%CUU%" (
     if exist "%CUU%\mau_google_sheets" xcopy /E /I /Y /Q "%CUU%\mau_google_sheets" "%DICH%\data\mau_google_sheets" >nul
 )
 
+rem Tep bang tinh MAU cua man Van ban ghep. Ban build tren may nay cung phai
+rem co, khong chi ban giao: thieu no thi nguon "File tren may" mac dinh tro vao
+rem mot tep khong ton tai. Chi chep khi ban build CHUA co - khong de len ban
+rem nguoi dung da sua. Thu muc data\ da duoc tao o khoi cuu du lieu phia tren.
+if not exist "%DICH%\data\mau_google_sheets" if exist "%ROOT%data\mau_google_sheets" xcopy /E /I /Y /Q "%ROOT%data\mau_google_sheets" "%DICH%\data\mau_google_sheets" >nul
+
 rem CHEP co so du lieu SQLite vao duy nhat thu muc data\:
 if not exist "%DICH%\data" mkdir "%DICH%\data"
 if exist "%ROOT%data\giongviet.db" (

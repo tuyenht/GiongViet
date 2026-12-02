@@ -91,6 +91,8 @@ for p, vi_sao in [
     ("_internal/ui-moi/index.html", "duong LUI - giu cho ban cu"),
     ("_internal/sea_g2p/sea_g2p.bin", "thieu thi 'os error 2' luc bam doc"),
     ("_internal/vieneu/assets/voices_v3_turbo.json", "thieu thi danh sach giong rong"),
+    ("data/mau_google_sheets/Mau_Du_Lieu_Giong_Viet.xlsx",
+     "thieu thi nguon 'File tren may' mac dinh cua man Van ban ghep tro vao tep khong co"),
 ]:
     ok((THU_MUC / p).exists(), f"{p}  ({vi_sao})")
 # ffmpeg.exe: thieu no thi ba muc MP3 320 / MP3 128 / WAV 24 bit trong hop

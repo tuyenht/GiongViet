@@ -176,6 +176,9 @@ Get-Process ffplay                          # dem tien trinh phat tieng, toi da 
 Bundle phải có đủ 3 tệp mấu chốt:
 `_internal\web\index.html` · `_internal\sea_g2p\sea_g2p.bin` · `_internal\vieneu\assets\voices_v3_turbo.json`
 
+Cạnh `.exe` còn phải có `data\mau_google_sheets\Mau_Du_Lieu_Giong_Viet.xlsx` — tệp
+mẫu của màn Văn bản ghép. `DongGoi.bat` chép nó từ `data\` gốc khi bản build chưa có.
+
 `DongGoi.bat` cố ý chép `src\web` **hai lần** — ra `_internal\web\` và
 `_internal\ui-moi\` — để đường lùi trong `src/paths.py` chắc chắn tìm thấy một
 trong hai. Tốn 596 KB, đổi lấy việc giao diện không vỡ nếu một đường bị hụt.

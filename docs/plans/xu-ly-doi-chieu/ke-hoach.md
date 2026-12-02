@@ -43,11 +43,24 @@ có mục "phải xem trên cửa sổ thật" — các phiên KHÔNG được m
 - CHƯA đo trên cửa sổ thật: kéo thả tệp, nhân bản giọng, đồng bộ Google Sheet thật, mọi thứ
   cần mắt nhìn (vị trí menu «⋯», khoảng cách, màu).
 
+**Đối chiếu độc lập lần hai (sau khi gộp):** 233 điểm → 179 xong · 30 một phần · 22 còn ·
+2 không rõ (trước đợt sửa: 61 · 52 · 119 · 1). Bảng từng dòng: `soat-lai-261202-sau/`.
+Còn ở mức nặng: thu âm trực tiếp để tạo giọng (TG-11) · hạn mức và dung lượng giọng (TG-06)
+· cột «Phạm vi» của từ điển (TD-02, bỏ có chủ ý) · bài kiểm phím tắt chỉ soi Ctrl+chữ cái
+(MC-17) · cảnh báo số điện thoại và tên riêng trong bảng Soát (SV-05, một phần) · ô «đọc số
+tiền» trong hộp Xuất (XF-02, một phần) · Alt+S và F11 (MC-16/35) · đăng nhập Google (VG-04).
+
+**Sửa thêm sau khi gộp** (cùng ngày, mỗi cái có phép kiểm đỏ trước khi sửa):
+- Nghe riêng một dòng rồi bấm Nghe toàn bộ, hoặc gạt một quy tắc chuẩn hoá khi đang mở danh
+  sách tên–số: danh sách bị dựng lại như văn bản thường. Nay cả hai đi qua
+  `_dung_lai_ca_bai()` trong `src/app/cau_noi_moi.py`. Bài canh: `tests/kiem_danh_sach.py` mục K, L.
+- Thời lượng ước tính ở thanh trạng thái không đổi theo thanh Tốc độ (`thongKeTaiLieu`).
+- Bản build trên máy này thiếu `data\mau_google_sheets\` (chỉ bản giao có): `DongGoi.bat`
+  nay chép từ `data\` gốc khi chưa có; `tests/KiemBanExe.py` soát thêm tệp ấy.
+
 **Còn nợ, biết rõ:**
-- `moi_nghe_toan_bo` gọi `moi_dat_doan(self._doan)` khi đang nghe riêng một đoạn: danh sách
-  tên–số bị dựng lại như văn bản thường. Chưa sửa.
-- `thongKeTaiLieu` đọc `h.tocDo` thay vì `h.chinh.tocDo`: thời lượng ước tính không đổi theo
-  thanh Tốc độ. Chưa sửa.
+- `moi_dat_ngon_ngu` (đổi ngôn ngữ dịch) vẫn gọi thẳng `moi_dat_doan`: cùng họ lỗi "danh sách
+  thành văn bản thường". CHƯA sửa vì chưa rõ dịch một danh sách tên–số nên chạy thế nào.
 - Kéo thả tệp dùng `webview.dom._dnd_state` (API riêng của pywebview): chưa thử trên cửa sổ thật.
 - Bản xem thử trong trình duyệt (không có Python): bấm thẻ «Cần chú ý» chỉ báo "cần chạy bằng
   GiongViet" vì dữ liệu mẫu không có mã loại. Bản thật không bị.

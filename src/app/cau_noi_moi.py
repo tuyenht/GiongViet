@@ -578,12 +578,24 @@ class ApiMoi(Api):
 
     # ------------------------------------------------------------ điều khiển đọc
 
+    def _dung_lai_ca_bai(self):
+        """Dựng lại playlist ĐẦY ĐỦ của bài đang mở, đúng loại tài liệu.
+
+        KHÔNG gọi thẳng moi_dat_doan cho danh sách tên–số: hàm ấy đặt
+        _loai_tai_lieu = "vanban" và xoá _records, nên danh sách âm thầm thành
+        văn bản thường — mất lời dẫn, mất mẫu câu, số tiền đọc như chữ thường.
+        """
+        if self._loai_tai_lieu == "congduc" and self._records:
+            self._dung_lai_playlist_moi()
+        else:
+            self.moi_dat_doan(self._doan)
+
     def moi_nghe_toan_bo(self):
         if not self._bo_mo_hinh.san_sang:
             return {"loi": "Mô hình chưa sẵn sàng"}
         if self._nghe_rieng:
             # Đang ở playlist một đoạn, phải dựng lại playlist đầy đủ.
-            self.moi_dat_doan(self._doan)
+            self._dung_lai_ca_bai()
         # Bỏ lượt nạp trước còn đang HẸN để nó khỏi tranh CPU với vòng đọc.
         # Cái đã gửi vào pool thì cứ để chạy nốt - vòng đọc sắp lấy đúng nó ra
         # dùng, huỷ đi là bắt dựng lại từ đầu.
@@ -1809,7 +1821,7 @@ class ApiMoi(Api):
         self._cfg[khoa] = bool(bat)
         # Đổi cách chuẩn hoá là chuỗi engine đọc cũng khác - dựng lại playlist
         # rồi trả số liệu mới, không thì tab 2 vẫn hiện bản cũ.
-        self.moi_dat_doan(self._doan)
+        self._dung_lai_ca_bai()
         return self.moi_soat()
 
     # ------------------------------------------------------------ hồ sơ bản mới

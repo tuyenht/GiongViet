@@ -1611,7 +1611,7 @@ console.log('\n--- Cài đặt và Từ điển: bấm thật, xem màn hình n�
     const nut = { closest: (s) => (s.split(',').some((x) => x.trim() === '[role=switch]') ? {} : null), tagName: 'BUTTON' };
     ctx.document.activeElement = nut;
     batSuKien.keydown({ key: ' ', target: nut, preventDefault() { chan = true; } });
-    ok(!chan && chay('S.view') === 'san_sang', 'phím cách ở công tắc không bị cướp thành Nghe');
+    ok(!chan && chay('S.view') === 'san_sang', 'phím cách ở công tắc không bị cướp thành Nghe');
     // Nút thường (ví dụ «Quay lại» trong hộp hỏi) cũng vậy: phím cách là bấm nút ấy.
     let chanNut = false;
     const nutThuong = { closest: (s) => (s.split(',').some((x) => x.trim() === 'button') ? {} : null), tagName: 'BUTTON' };
@@ -1969,6 +1969,17 @@ console.log('\n[X] Hoàn tác, Cắt, Sao chép, Dán, Ngắt đoạn bấm từ
   batSuKien.keydown({ key: '[', preventDefault() {} });
   batSuKien.keydown({ key: '[', preventDefault() {} });
   ok(chay('hoSoDangDung(S).chinh.tocDo') === 5, 'phím [ giảm tốc độ 5%');
+  {
+    // Thời lượng ước tính ở thanh trạng thái phải đổi theo thanh Tốc độ.
+    const dai = "({ [tenTepDangXem(S)]: { doan: [{ kieu: 'body', chu: 'chữ '.repeat(1450) }] } })";
+    const cham = chay(`thongKeTaiLieu(datChinh(S, 'tocDo', 0), ${dai}).thoiLuongStr`);
+    const nhanh = chay(`thongKeTaiLieu(datChinh(S, 'tocDo', 100), ${dai}).thoiLuongStr`);
+    // Khẳng định QUAN HỆ, không neo vào nhịp đọc giả định (145 từ/phút):
+    // tăng tốc gấp đôi thì thời lượng phải ngắn đi. Con số in ra để đọc.
+    const giay = (s) => { const m = /^(?:(\d+)p )?(\d+)s$/.exec(s); return m ? (+(m[1] || 0)) * 60 + +m[2] : NaN; };
+    ok(giay(nhanh) > 0 && giay(nhanh) < giay(cham),
+       'ước tính thời lượng đổi theo thanh Tốc độ', `${cham} → ${nhanh}`);
+  }
   chay("dat({ ...datChinh(S, 'tocDo', 0), toast: false })");
 }
 

@@ -103,6 +103,43 @@ ok(not kq2.get("loi"), "van mo duoc")
 ok(len(kq2["canhBao"]) >= 1, "co canh bao ve dong khong hieu so tien",
    kq2["canhBao"][:1])
 
+print()
+print("--- K. Nghe rieng mot dong roi Nghe toan bo: van la DANH SACH ---")
+# Loa gia: khong nap mo hinh, khong phat tieng. Chi can biet playlist nao duoc
+# dua cho bo doc va tai lieu con la loai gi.
+kq3 = api.moi_doc_danh_sach(TEP)
+so_mau_day_du = len(api._playlist)
+api._bo_mo_hinh.san_sang = True
+api._bo_doc.phat = lambda *a, **k: None
+api._nhuong_duong_phat = lambda *a, **k: None
+api._nap_truoc_mau_dau = lambda *a, **k: None
+api.moi_nghe_doan(2)
+ok(api._nghe_rieng and len(api._playlist) < so_mau_day_du,
+   "nghe rieng: playlist chi con dong do", len(api._playlist))
+api.moi_nghe_toan_bo()
+ok(api._loai_tai_lieu == "congduc",
+   "bam Nghe toan bo sau do: tai lieu VAN la danh sach", api._loai_tai_lieu)
+ok(bool(api._records), "khong mat cac ban ghi ten-so")
+ok(len(api._playlist) == so_mau_day_du,
+   "playlist day du tro lai, du loi dan va tieu de nhom",
+   f"{len(api._playlist)} / {so_mau_day_du}")
+ok(any(s.get("loai") == "nguoi" for s in api._playlist),
+   "mau van mang loai 'nguoi' (doc theo mau cau, khong doc nhu van ban)")
+api._bo_mo_hinh.san_sang = False
+
+print()
+print("--- L. Gat mot quy tac chuan hoa khi dang mo danh sach: van la DANH SACH ---")
+kq4 = api.moi_doc_danh_sach(TEP)
+so_mau_day_du = len(api._playlist)
+truoc = bool(api._cfg.get("doc_so_bang_chu"))
+api.moi_dat_quy_tac("doc_so_bang_chu", not truoc)
+ok(api._loai_tai_lieu == "congduc", "tai lieu VAN la danh sach", api._loai_tai_lieu)
+ok(bool(api._records), "khong mat cac ban ghi ten-so")
+ok(len(api._playlist) == so_mau_day_du and
+   any(s.get("loai") == "nguoi" for s in api._playlist),
+   "playlist van dung theo mau cau cua danh sach", len(api._playlist))
+api._cfg["doc_so_bang_chu"] = truoc
+
 api._huy_hen_nap_truoc()
 api._don_dep()
 import shutil
