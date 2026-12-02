@@ -108,6 +108,30 @@ _DAU_HIEU_VAT_LY = re.compile(
     re.I)
 
 
+# QUY TẮC CỦA CHỦ DỰ ÁN (2/12/2026): đã có chữ "lớp" thì đọc bình thường, KHÔNG
+# BAO GIỜ đọc thành đơn vị đo — bất kể con số lớn nhỏ, bất kể chữ cái nào.
+# Tính cả khi chữ "lớp" mở đầu một dãy liệt kê: "các lớp 9A, 9B và 9K".
+_SAU_CHU_LOP = re.compile(
+    r"(?:^|[^\w])lớp(?:\s+học)?\s*:?\s*"
+    r"(?:\d+\s?[A-Za-zÀ-ỹ]{0,2}\d*\s*(?:,|;|:|/|và|với|cùng|hoặc|đến|-|–|—)\s*)*$", re.I)
+
+
+_NGAY_SAU_CHU_LOP = re.compile(r"(?:^|[^\w])lớp(?:\s+học)?\s*$", re.I)
+
+
+def dung_sau_chu_lop(truoc: str, so: str = "") -> bool:
+    """`truoc` là phần văn bản đứng ngay trước con số `so`.
+
+    Đúng khi con số đứng NGAY sau chữ "lớp" (số nào cũng tính), hoặc khi nó nằm
+    trong một dãy liệt kê mở đầu bằng "lớp" VÀ là số lớp thật (nguyên, từ 1 đến
+    12). Chốt thứ hai để dòng kiểu "Lớp 9A, 500K" không bị coi 500K là tên lớp.
+    """
+    truoc = truoc or ""
+    if _NGAY_SAU_CHU_LOP.search(truoc):
+        return True
+    return bool(so.isdigit() and 1 <= int(so) <= 12 and _SAU_CHU_LOP.search(truoc))
+
+
 def _doi_don_vi_mot_chu(s: str) -> str:
     """Đổi A F H N J K V W đứng sau con số, có xét ngữ cảnh (xem chú thích trên)."""
     def thay(m):
@@ -116,6 +140,10 @@ def _doi_don_vi_mot_chu(s: str) -> str:
         cuoi_dong = s.find("\n", m.end())
         dong = s[dau_dong:cuoi_dong if cuoi_dong >= 0 else len(s)]
         truoc = s[dau_dong:m.start()]
+        if dung_sau_chu_lop(truoc, so):
+            # Giữ nguyên để tầng sau đọc tên chữ cái. Riêng W phải viết hẳn ra:
+            # thư viện phát âm phía sau có quy tắc W -> "oát" của riêng nó.
+            return f"{so} vê kép" if chu == "W" else m.group(0)
         sau_chu_goi_ten = bool(_CHU_GOI_TEN.search(truoc))
         if chu in DON_VI_MOT_CHU_MAC_DINH:
             # Tên lớp, số phòng là số NHỎ và nguyên ("lớp 9V", "phòng 12W").

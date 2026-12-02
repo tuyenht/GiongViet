@@ -2008,6 +2008,14 @@ _K_LA_TEN_TRUOC = re.compile(
     r"|sinh viên|chi đoàn|khoá|khóa|nhà số|số nhà|nhà"
     # "camera 4K", "màn hình 2K": độ phân giải, không phải tiền.
     r"|camera|màn hình|video|ti ?vi|độ phân giải|chuẩn)\s*$", re.I)
+def _sau_chu_lop(truoc: str, so: str) -> bool:
+    try:
+        from src.core.bo_chuyen_ngu_khoa_hoc import dung_sau_chu_lop
+    except Exception:                                           # noqa: BLE001
+        return False
+    return dung_sau_chu_lop(truoc, so)
+
+
 _K_NOI_VE_TIEN = re.compile(r"(?:^|[^\w])(?:tiền|giá|phí|thuê)(?:[^\w]|$)", re.I)
 _K_VANG_TRUOC = re.compile(r"(?:^|[^\w])vàng(?:\s+\w+)?\s*$", re.I)
 _K_VANG_SAU = re.compile(r"\s*vàng(?:[^\w]|$)", re.I)
@@ -2028,6 +2036,15 @@ def _doi_tien_te_ky_hieu(text: str) -> str:
     def _k_thanh_tien(m):
         truoc = text[max(0, m.start() - 24):m.start()]
         sau = text[m.end():m.end() + 12]
+        # Quy tắc của chủ dự án: có chữ "lớp" thì là TÊN LỚP, kể cả trong dãy
+        # liệt kê "lớp 9A, 9B và 9K". Soi từ đầu dòng, không chỉ 24 ký tự.
+        dau_dong = text.rfind(chr(10), 0, m.start()) + 1
+        truoc_dong = text[dau_dong:m.start()]
+        # Ngay sau chữ "lớp": luôn là tên. Trong dãy liệt kê thì chỉ khi chữ K
+        # viết HOA — "Lớp 9A, 10k" là tên lớp rồi tới mười nghìn đồng.
+        if _sau_chu_lop(truoc_dong, "") or (
+                m.group(0).rstrip().endswith("K") and _sau_chu_lop(truoc_dong, m.group(1))):
+            return m.group(0)
         # "tiền phòng 500k", "thuê nhà 3000k": có chữ nói về tiền ngay phía
         # trước thì đó là tiền, dù đứng sau "phòng" hay "nhà".
         if _K_LA_TEN_TRUOC.search(truoc) and not _K_NOI_VE_TIEN.search(truoc):
@@ -2046,7 +2063,7 @@ def _doi_tien_te_ky_hieu(text: str) -> str:
             # đọc từng chữ số một ("một năm không không…"), đã đo.
             return number_to_vietnamese(int(re.sub(r"[.,]", "", so)) * 1000) + " đồng"
         return so + " nghìn đồng"
-    text = re.sub(r"(?i)(?<!\d)(?<!\d[.,])(\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{1,2}|\d+)\s*k\b", _k_thanh_tien, text)
+    text = re.sub(r"(?i)(?<![\dA-Za-zÀ-ỹ])(?<!\d[.,])(\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{1,2}|\d+)\s*k\b", _k_thanh_tien, text)
     # 1.5tr -> 1.5 triệu đồng
     text = re.sub(r"(?i)\b(\d+(?:[.,]\d+)?)\s*tr\b", r"\1 triệu đồng", text)
     # 50$ / $50 -> 50 đô la

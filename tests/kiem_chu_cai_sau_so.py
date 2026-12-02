@@ -64,13 +64,10 @@ ok("9A" in kq and "am pe" not in kq and "tám trăm nghìn đồng" in kq,
    "cả dòng có số tiền viết bằng chữ: lớp vẫn là 9A, tiền còn nguyên", kq)
 
 print("\n--- B. Tên lớp, số nhà, số phòng: chữ cái là TÊN ---")
-# GIỚI HẠN đã biết, không canh ở đây: "lớp 9W" được engine giữ nguyên, nhưng thư
-# viện phát âm phía sau có quy tắc W riêng nên ra loa vẫn là "oát". Lớp tên W
-# gần như không có; muốn sửa thì phải viết hẳn "vê kép" ở tầng này.
 for chu, cum in (
     ("Tập thể 9A ủng hộ 500.000 đồng", "9A"), ("Chi đoàn 12A3", "12A3"),
     ("lớp 9K", "9K"), ("lớp 9H", "9H"), ("lớp 9N", "9N"), ("lớp 9F", "9F"),
-    ("lớp 9J", "9J"), ("lớp 9V", "9V"), ("lớp 9W", "9W"),
+    ("lớp 9J", "9J"), ("lớp 9V", "9V"),
     ("Học sinh 12K cùng thầy cô", "12K"), ("khối 11A", "11A"),
     ("nhà số 15A đường Lê Lợi", "15A"), ("số 27K ngõ 5", "27K"),
     ("phòng 3H tầng 2", "3H"), ("tổ 5N", "5N"), ("căn 12K", "12K"),
@@ -129,6 +126,25 @@ ok("1.500 nghìn" not in kq and "500 nghìn" not in kq,
    "«1.500K» không bị đọc thành một nghìn năm trăm NGHÌN đồng", kq)
 
 print()
+print("--- F. QUY TẮC CỦA CHỦ DỰ ÁN: đã có chữ «lớp» thì KHÔNG đọc đơn vị đo ---")
+# Chốt 2/12/2026: "Khi có từ khoá lớp thì sẽ đọc bình thường, không được đọc đơn vị đo."
+for chu in ("lớp 9A", "Lớp 9A", "LỚP 9A", "lớp 9F", "lớp 9H", "lớp 9J", "lớp 9K",
+            "lớp 9N", "lớp 9V", "lớp 9W", "lớp học 9A", "lớp 220V", "thuộc lớp 2,5A",
+            "các lớp 9A, 9B, 9K và 9V", "lớp 12A1, 12A2 và 12K",
+            "Dòng điện ở lớp 9A", "cầu chì lớp 9A", "tiền quỹ lớp 9K",
+            "lớp 9A–9K", "khối lớp 9: 9A, 9K", "lớp 10A1,10A2,10K", "lớp 9A/9B/9K"):
+    kq = doc(chu).lower()
+    ok(not any(d in kq for d in CHU_DON_VI), f"{chu!r}: không có chữ đơn vị nào", kq)
+for chu, muon in (("Lớp 9A, 500K", "500 nghìn đồng"), ("lớp 9A, 300k", "300 nghìn đồng"),
+                  ("Lớp 9A, 10k", "10 nghìn đồng"), ("lớp 9A; 12k", "12 nghìn đồng"),
+                  ("Tập thể lớp 9A: 1.200K", "một triệu hai trăm nghìn đồng")):
+    kq = doc(chu)
+    ok(muon in kq and "9A" in kq, f"{chu!r}: sau tên lớp là SỐ TIỀN, không phải tên lớp nữa", kq)
+kq = doc("lớp 9A góp 200K, lớp 9K góp 1.500K")
+ok("9K" in kq and "200 nghìn đồng" in kq and "một triệu năm trăm nghìn đồng" in kq,
+   "tên lớp giữ nguyên, còn số tiền trong cùng dòng vẫn là tiền", kq)
+
+print()
 print("--- E. Nghe tới LOA: cho thư viện phát âm đọc chuỗi engine vừa đưa ---")
 try:
     from sea_g2p import Normalizer
@@ -144,6 +160,9 @@ if loa:
         ("Ông An góp 200K.", "hai trăm nghìn đồng", "ken vin"),
         ("nhà số 15A", "mười lăm a", "am pe"),
         ("Cầu chì 10A, ổ cắm 220V", "mười am pe", "vê"),
+        ("lớp 9W", "chín vê kép", "oát"),
+        ("các lớp 9A, 9B, 9K và 9V", "chín a, chín bê, chín ca và chín vê", "vôn"),
+        ("tiền quỹ lớp 9K là 500k", "lớp chín ca là năm trăm nghìn đồng", "ken vin"),
     ):
         nghe = loa.normalize(doc(chu))
         ok(muon in nghe and cam not in nghe, f"{chu!r} nghe ra «{muon}»", nghe)
