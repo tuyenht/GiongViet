@@ -28,15 +28,12 @@ DON_VI_DON = [
     # Điện & Từ
     (r"(\d+(?:[.,]\d+)?)\s*kV\b", r"\1 ki lô vôn"),
     (r"(\d+(?:[.,]\d+)?)\s*mV\b", r"\1 mi li vôn"),
-    (r"(\d+(?:[.,]\d+)?)\s*V\b", r"\1 vôn"),
     (r"(\d+(?:[.,]\d+)?)\s*mA\b", r"\1 mi li am pe"),
     (r"(\d+(?:[.,]\d+)?)\s*µA\b", r"\1 mi crô am pe"),
     (r"(\d+(?:[.,]\d+)?)\s*uA\b", r"\1 mi crô am pe"),
-    (r"(\d+(?:[.,]\d+)?)\s*A\b", r"\1 am pe"),
     (r"(\d+(?:[.,]\d+)?)\s*MW\b", r"\1 mê ga oát"),
     (r"(\d+(?:[.,]\d+)?)\s*kW\b", r"\1 ki lô oát"),
     (r"(\d+(?:[.,]\d+)?)\s*mW\b", r"\1 mi li oát"),
-    (r"(\d+(?:[.,]\d+)?)\s*W\b", r"\1 oát"),
     (r"(\d+(?:[.,]\d+)?)\s*MΩ\b", r"\1 mê ga ôm"),
     (r"(\d+(?:[.,]\d+)?)\s*kΩ\b", r"\1 ki lô ôm"),
     (r"(\d+(?:[.,]\d+)?)\s*Ω\b", r"\1 ôm"),
@@ -44,9 +41,7 @@ DON_VI_DON = [
     (r"(\d+(?:[.,]\d+)?)\s*uF\b", r"\1 mi crô pha ra"),
     (r"(\d+(?:[.,]\d+)?)\s*nF\b", r"\1 na nô pha ra"),
     (r"(\d+(?:[.,]\d+)?)\s*pF\b", r"\1 pi cô pha ra"),
-    (r"(\d+(?:[.,]\d+)?)\s*F\b", r"\1 pha ra"),
     (r"(\d+(?:[.,]\d+)?)\s*mH\b", r"\1 mi li hen ri"),
-    (r"(\d+(?:[.,]\d+)?)\s*H\b(?!\d)", r"\1 hen ri"),
     (r"(\d+(?:[.,]\d+)?)\s*GHz\b", r"\1 ghi ga héc"),
     (r"(\d+(?:[.,]\d+)?)\s*MHz\b", r"\1 mê ga héc"),
     (r"(\d+(?:[.,]\d+)?)\s*kHz\b", r"\1 ki lô héc"),
@@ -55,9 +50,7 @@ DON_VI_DON = [
     (r"(\d+(?:[.,]\d+)?)\s*dB\b", r"\1 đề xi ben"),
     # Lực & Áp suất & Năng lượng
     (r"(\d+(?:[.,]\d+)?)\s*kN\b", r"\1 ki lô niu tơn"),
-    (r"(\d+(?:[.,]\d+)?)\s*N\b", r"\1 niu tơn"),
     (r"(\d+(?:[.,]\d+)?)\s*kJ\b", r"\1 ki lô jun"),
-    (r"(\d+(?:[.,]\d+)?)\s*J\b", r"\1 jun"),
     (r"(\d+(?:[.,]\d+)?)\s*kcal\b", r"\1 ki lô ca lo"),
     (r"(\d+(?:[.,]\d+)?)\s*cal\b", r"\1 ca lo"),
     (r"(\d+(?:[.,]\d+)?)\s*MPa\b", r"\1 mê ga pát xcan"),
@@ -69,10 +62,81 @@ DON_VI_DON = [
     (r"(\d+(?:[.,]\d+)?)\s*°\s*C\b", r"\1 độ C"),
     (r"(\d+(?:[.,]\d+)?)\s*℃", r"\1 độ C"),
     (r"(\d+(?:[.,]\d+)?)\s*°\s*F\b", r"\1 độ F"),
-    (r"(\d+(?:[.,]\d+)?)\s*K\b", r"\1 ken vin"),
     (r"(?i)\bpH\s*=\s*(\d+(?:[.,]\d+)?)", r"độ pH bằng \1"),
     (r"(?i)\bpH\s+(\d+(?:[.,]\d+)?)", r"độ pH \1"),
 ]
+
+
+# Đơn vị MỘT CHỮ CÁI HOA. Một chữ cái đứng sau con số rất hay KHÔNG phải đơn vị:
+# "lớp 9A", "nhà số 15A", "phòng 3H", "tổ 5K", và cả tiền: "ủng hộ 500K". Đọc
+# "lớp 9A" thành "chín am pe" hay "500K" thành "năm trăm ken vin" trước mặt
+# người nghe là hỏng hẳn — đã xảy ra thật. Nên chúng được xét theo NGỮ CẢNH:
+#
+#   · MƠ HỒ (A F H N J K): chỉ coi là đơn vị khi con số có phần lẻ ("2,5A") hoặc
+#     ngay gần đó có dấu hiệu vật lý ("dòng điện", "cầu chì", "I =", "5V"…).
+#   · V và W: hiếm khi là tên lớp, nên mặc định vẫn là vôn / oát — trừ khi đứng
+#     ngay sau một chữ gọi tên ("lớp 9V", "phòng 2W").
+#
+# Không đổi thì để nguyên: tầng chuẩn hoá phía sau đọc chữ cái theo tên của nó
+# ("chín a", "chín ca").
+DON_VI_MOT_CHU_MO_HO = {"A": "am pe", "F": "pha ra", "H": "hen ri",
+                        "N": "niu tơn", "J": "jun", "K": "ken vin"}
+DON_VI_MOT_CHU_MAC_DINH = {"V": "vôn", "W": "oát"}
+
+_MOT_CHU = re.compile(r"(\d+(?:[.,]\d+)?)(\s*)([AFHNJKVW])\b(?!\d)")
+
+# Chữ gọi tên đứng NGAY TRƯỚC con số: lớp 9A, nhà số 15A, phòng 3H…
+_CHU_GOI_TEN = re.compile(
+    r"(?:lớp|khối|phòng|tổ|nhà|số|dãy|lô|khu|căn|tầng|ngõ|ngách|hẻm|kiệt|đường"
+    r"|cổng|cửa|toà|tòa|mẫu|đội|nhóm|chi đoàn|tập thể"
+    r"|học sinh|sinh viên|khoá|khóa)\s*$", re.I)
+
+# Dấu hiệu cùng dòng cho biết đang nói chuyện vật lý / điện.
+_DAU_HIEU_VAT_LY = re.compile(
+    r"điện|am ?pe|vôn|oát|công suất|cường độ|nguồn|\bpin\b|ắc quy|sạc|cầu chì"
+    r"|aptomat|át tô mát|\btụ\b|cuộn (?:cảm|dây)|\bmạch\b|\btải\b|động cơ|biến áp"
+    r"|ổn áp|cảm biến|\blực\b|trọng lượng|năng lượng|nhiệt lượng|nhiệt độ"
+    r"|kelvin|ken vin|niu ?tơn|\bjun\b|pha ra|hen ri"
+    # Đơn vị nhiều chữ đứng cạnh đã được đổi thành lời ở bước trước ("5Ω" -> "5 ôm").
+    # KHÔNG lấy "ki lô", "mi li" làm dấu hiệu: "góp 2 ki lô gạo" có ở mọi danh sách.
+    r"|\bôm\b|\bhéc\b|pát xcan|đề xi ben"
+    r"|(?<![A-Za-zÀ-ỹ])[IUPFRTQWLCE]\s*=|[Ωµ°]"
+    r"|\d\s*(?:mA|kV|mV|kW|MW|mW|kWh|Hz|kHz|MHz|GHz|mH|uF|nF|pF|kN|kJ|Pa|kPa|MPa)\b"
+    # Vôn / oát đứng cạnh, còn ở dạng ký hiệu vì cùng được đổi trong một lượt:
+    # "bình 12V 7A" thì 12V là dấu hiệu cho 7A.
+    r"|\d\s*[VW]\b(?!\d)",
+    re.I)
+
+
+def _doi_don_vi_mot_chu(s: str) -> str:
+    """Đổi A F H N J K V W đứng sau con số, có xét ngữ cảnh (xem chú thích trên)."""
+    def thay(m):
+        so, cach, chu = m.group(1), m.group(2), m.group(3)
+        dau_dong = s.rfind("\n", 0, m.start()) + 1
+        cuoi_dong = s.find("\n", m.end())
+        dong = s[dau_dong:cuoi_dong if cuoi_dong >= 0 else len(s)]
+        truoc = s[dau_dong:m.start()]
+        sau_chu_goi_ten = bool(_CHU_GOI_TEN.search(truoc))
+        if chu in DON_VI_MOT_CHU_MAC_DINH:
+            # Tên lớp, số phòng là số NHỎ và nguyên ("lớp 9V", "phòng 12W").
+            # "điện nhà 220V", "nguồn phòng 110V" thì vẫn là vôn.
+            if sau_chu_goi_ten and so.isdigit() and int(so) < 100:
+                return m.group(0)
+            return f"{so} {DON_VI_MOT_CHU_MAC_DINH[chu]}"
+        if sau_chu_goi_ten:
+            return m.group(0)
+        # Dấu hiệu phải nằm NGOÀI chính cụm đang xét (không thì "5A" tự làm chứng
+        # cho mình) và phải ở GẦN: năm từ phía trước, một từ phía sau. Soi cả
+        # dòng thì "Niên khoá 12A tặng trường một quạt điện" thành mười hai am pe.
+        tu_truoc = truoc.split()[-5:]
+        tu_sau = dong[m.end() - dau_dong:].split()[:1]
+        ngoai = " ".join(tu_truoc) + " | " + " ".join(tu_sau)
+        # K thì KHÔNG tin phần lẻ: "1.500K", "1,5K" là cách viết tiền (nghìn đồng).
+        co_phan_le = chu != "K" and ("," in so or "." in so)
+        if co_phan_le or _DAU_HIEU_VAT_LY.search(ngoai):
+            return f"{so} {DON_VI_MOT_CHU_MO_HO[chu]}"
+        return m.group(0)
+    return _MOT_CHU.sub(thay, s)
 
 
 def chuyen_ngu_don_vi(text: str) -> str:
@@ -82,7 +146,8 @@ def chuyen_ngu_don_vi(text: str) -> str:
         s = re.sub(pat, repl, s)
     for pat, repl in DON_VI_DON:
         s = re.sub(pat, repl, s)
-    return s
+    # SAU các đơn vị nhiều chữ: "5V 2A" thì "5 vôn" đã thành chữ, là dấu hiệu cho "2A".
+    return _doi_don_vi_mot_chu(s)
 
 
 # ---------------------------------------------------------------------------

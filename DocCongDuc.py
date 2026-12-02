@@ -2003,10 +2003,50 @@ def _doi_so_la_ma(text: str) -> str:
     return re.sub(pat, repl_prefix, text)
 
 
+_K_LA_TEN_TRUOC = re.compile(
+    r"(?:lớp|khối|phòng|tổ|dãy|lô|khu|căn|tầng|ngõ|ngách|hẻm|kiệt|tập thể|học sinh"
+    r"|sinh viên|chi đoàn|khoá|khóa|nhà số|số nhà|nhà"
+    # "camera 4K", "màn hình 2K": độ phân giải, không phải tiền.
+    r"|camera|màn hình|video|ti ?vi|độ phân giải|chuẩn)\s*$", re.I)
+_K_NOI_VE_TIEN = re.compile(r"(?:^|[^\w])(?:tiền|giá|phí|thuê)(?:[^\w]|$)", re.I)
+_K_VANG_TRUOC = re.compile(r"(?:^|[^\w])vàng(?:\s+\w+)?\s*$", re.I)
+_K_VANG_SAU = re.compile(r"\s*vàng(?:[^\w]|$)", re.I)
+_K_DEM_SAU = re.compile(
+    r"\s+(?:người|lượt|khách|bản|cái|chiếc|con|suất|phần|sản phẩm|đơn|km|view|like|follow)(?:[^\w]|$)", re.I)
+_K_SO_NHA_TRUOC = re.compile(r"(?:^|[^\w])số\s*$", re.I)
+_K_DIA_CHI_SAU = re.compile(r"\s*,?\s*(?:ngõ|ngách|hẻm|kiệt|đường|phố|tổ|khu|thôn|xóm)", re.I)
+_K_CO_NHOM = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
+
+
 def _doi_tien_te_ky_hieu(text: str) -> str:
     """Đổi viết tắt tiền tệ và thời gian thông dụng (500k -> 500 nghìn đồng, 1.5tr -> 1.5 triệu đồng, 6h30 -> 6 giờ 30 phút)."""
-    # 500k -> 500 nghìn đồng
-    text = re.sub(r"(?i)\b(\d+)\s*k\b", r"\1 nghìn đồng", text)
+    # 500k -> 500 nghìn đồng. Hai chỗ KHÔNG được đổi bừa:
+    #   · "lớp 9K", "phòng 3K", "số 27K ngõ 5": chữ K là TÊN, không phải tiền —
+    #     đổi là đọc "lớp chín nghìn đồng".
+    #   · "1.500K": phải lấy CẢ con số có dấu chấm ngăn nghìn. Bắt riêng "500K"
+    #     là đọc "một nghìn năm trăm nghìn đồng" thay vì một triệu rưỡi.
+    def _k_thanh_tien(m):
+        truoc = text[max(0, m.start() - 24):m.start()]
+        sau = text[m.end():m.end() + 12]
+        # "tiền phòng 500k", "thuê nhà 3000k": có chữ nói về tiền ngay phía
+        # trước thì đó là tiền, dù đứng sau "phòng" hay "nhà".
+        if _K_LA_TEN_TRUOC.search(truoc) and not _K_NOI_VE_TIEN.search(truoc):
+            return m.group(0)
+        if _K_SO_NHA_TRUOC.search(truoc) and _K_DIA_CHI_SAU.match(sau):
+            return m.group(0)
+        # Tuổi vàng: "vàng 24K", "18K vàng" — để tầng sau đọc chữ K theo tên.
+        if _K_VANG_TRUOC.search(truoc) or _K_VANG_SAU.match(sau):
+            return m.group(0)
+        so = m.group(1)
+        # Số ĐẾM viết tắt: "10K người", "5k lượt xem" — nghìn, không phải nghìn đồng.
+        if _K_DEM_SAU.match(sau) and not _K_CO_NHOM.fullmatch(so):
+            return so + " nghìn"
+        if _K_CO_NHOM.fullmatch(so):
+            # Viết thẳng bằng CHỮ. Để "1500000 đồng" thì tầng phát âm phía sau
+            # đọc từng chữ số một ("một năm không không…"), đã đo.
+            return number_to_vietnamese(int(re.sub(r"[.,]", "", so)) * 1000) + " đồng"
+        return so + " nghìn đồng"
+    text = re.sub(r"(?i)(?<!\d)(?<!\d[.,])(\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{1,2}|\d+)\s*k\b", _k_thanh_tien, text)
     # 1.5tr -> 1.5 triệu đồng
     text = re.sub(r"(?i)\b(\d+(?:[.,]\d+)?)\s*tr\b", r"\1 triệu đồng", text)
     # 50$ / $50 -> 50 đô la
