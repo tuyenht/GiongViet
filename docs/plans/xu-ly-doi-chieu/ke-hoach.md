@@ -87,9 +87,11 @@ Cùng kiểu với lần "danh sách giọng rỗng" trước đó: nghi bản v
 lượt mở đầu, CHƯA rõ nguyên nhân.
 
 **Còn nợ, biết rõ:**
-- Xoá một giọng riêng rồi nhân bản giọng mới: giọng mới nhận lại MÃ CŨ (`_id_giong_rieng_moi`
-  trong `DocCongDuc.py` cấp số nhỏ nhất còn trống), nên hồ sơ đang trỏ vào giọng đã xoá sẽ
-  đọc bằng giọng mới mà không báo. Mới lần theo mã, chưa tái hiện. Sửa đúng là đụng engine.
+- (ĐÃ KIỂM, không phải lỗi) Xoá một giọng riêng rồi nhân bản giọng mới: engine đúng là cấp
+  lại mã cũ (`_id_giong_rieng_moi` trả `rieng_002` khi 002 vừa bị xoá), nhưng `xoaGiongThat`
+  trong `giao-dien.js` đã gỡ mã ấy khỏi `giong` và `giongTheoNgonNgu` của MỌI hồ sơ ngay khi
+  xoá, kèm lời báo hồ sơ nào bị đổi giọng. Chỉ còn hở nếu xoá giọng bằng đường khác ngoài
+  giao diện.
 - Hộp nhân bản giọng đóng bằng Esc / bấm ra ngoài / × ở bước 3 mà không hỏi: mất tệp đã chọn.
 - Ctrl+V khi con trỏ ở ngoài vùng chữ thay cả bài đang mở, không hỏi về chữ chưa lưu.
 - Thả hai tệp trùng tên từ hai thư mục: chỉ mở được một.
