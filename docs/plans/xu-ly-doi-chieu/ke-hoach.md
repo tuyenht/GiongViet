@@ -58,9 +58,46 @@ tiền» trong hộp Xuất (XF-02, một phần) · Alt+S và F11 (MC-16/35) ·
 - Bản build trên máy này thiếu `data\mau_google_sheets\` (chỉ bản giao có): `DongGoi.bat`
   nay chép từ `data\` gốc khi chưa có; `tests/KiemBanExe.py` soát thêm tệp ấy.
 
+**Audit độc lập toàn bộ mã của đợt sửa** (ba lượt Opus: Python · giao diện Văn bản ghép +
+Thư viện giọng · giao diện các màn còn lại; báo cáo gốc không lưu trong kho). Đã sửa, mỗi
+lỗi có phép kiểm đỏ trước khi sửa:
+- Ghép câu nuốt chữ trong ô khi chữ ấy trùng một giới từ: «Lê Văn Tại» → «Lê Văn», «Thôn
+  Từ» → «Thôn» (`ghepMotCauVBG`). Nay chỉ bỏ giới từ đứng trước Ô TRỐNG.
+- Số tiền có đơn vị dính liền ký hiệu tiền bị rơi đơn vị: «500kđ» → «năm trăm đồng»
+  (`src/app/cach_doc.py`, `tri_so_tien`).
+- «Mở bản ghép để nghe» khi đang đọc dở một tệp KHÁC ở đoạn 30: danh sách bị đọc từ người
+  thứ 30. Nay dừng tệp kia và đọc từ đoạn 1.
+- «Làm sạch ký tự lạ» xoá mất dấu tiếng Việt của tệp gõ kiểu Unicode tổ hợp / tệp từ macOS.
+  Nay mọi bài nạp vào và bộ lọc đều dồn dấu về NFC.
+- Hoàn tác lôi chữ của bài đã đóng ra đè lên bài mới cùng tên; Ctrl+Z ở màn Từ điển / Cài
+  đặt hoàn tác bài đang khuất.
+- Đổi phong cách đọc, đổi ngôn ngữ dịch biến danh sách tên–số thành văn bản thường (hai chỗ
+  cuối của họ lỗi này; `moi_dat_ngon_ngu` nay giữ đúng chỗ giao diện đang chỉ).
+- Ô công thức Excel mang sai số dấu phẩy động; tìm giọng phải gõ đúng dấu; bảng phím tắt liệt
+  kê phím chưa làm; thẻ «Cần chú ý» dùng sai ngưỡng độ dài.
+
+Audit xác nhận SẠCH: không giá trị nào từ bảng tính / tên tệp / lỗi Python vào HTML mà không
+qua `esc`; lấy Google Sheet chỉ tới được `docs.google.com`; nhập từ điển CSV có xem trước,
+không ghi đè âm thầm; phiên xuất file còn đủ chốt huỷ; không có import nào lọt khỏi đóng gói.
+
+Bản `.exe` dựng lại sau các bản sửa này (commit `ee4f4ff`, khoảng 09:45 ngày 2/12): hai bài
+kiểm bản `.exe` đạt hết, dạo bảy màn không lỗi JavaScript, bản giao dựng lại (10 phép OK).
+Một lượt dạo bảy màn ngay sau khi đóng gói không in ra kết quả của các bước; chạy lại thì đủ.
+Cùng kiểu với lần "danh sách giọng rỗng" trước đó: nghi bản vừa đóng gói chạy chậm ở vài
+lượt mở đầu, CHƯA rõ nguyên nhân.
+
 **Còn nợ, biết rõ:**
-- `moi_dat_ngon_ngu` (đổi ngôn ngữ dịch) vẫn gọi thẳng `moi_dat_doan`: cùng họ lỗi "danh sách
-  thành văn bản thường". CHƯA sửa vì chưa rõ dịch một danh sách tên–số nên chạy thế nào.
+- Xoá một giọng riêng rồi nhân bản giọng mới: giọng mới nhận lại MÃ CŨ (`_id_giong_rieng_moi`
+  trong `DocCongDuc.py` cấp số nhỏ nhất còn trống), nên hồ sơ đang trỏ vào giọng đã xoá sẽ
+  đọc bằng giọng mới mà không báo. Mới lần theo mã, chưa tái hiện. Sửa đúng là đụng engine.
+- Hộp nhân bản giọng đóng bằng Esc / bấm ra ngoài / × ở bước 3 mà không hỏi: mất tệp đã chọn.
+- Ctrl+V khi con trỏ ở ngoài vùng chữ thay cả bài đang mở, không hỏi về chữ chưa lưu.
+- Thả hai tệp trùng tên từ hai thư mục: chỉ mở được một.
+- Cách đọc «Ngày tháng» bỏ mất giờ («15/08/26 10:30» chỉ đọc ngày).
+- Sau khi nghe riêng một dòng của danh sách tên–số: ước tính xuất và bảng Soát đếm theo một dòng.
+- Thanh dưới màn Văn bản ghép kẹt chữ «Đang lấy dữ liệu…» tới lần bấm kế tiếp nếu tải xong
+  lúc con trỏ đang ở ô nhập.
+- Bài 1.500 đoạn với bảng Soát mở: nghi vẽ lại chậm, CHƯA đo.
 - Kéo thả tệp dùng `webview.dom._dnd_state` (API riêng của pywebview): chưa thử trên cửa sổ thật.
 - Bản xem thử trong trình duyệt (không có Python): bấm thẻ «Cần chú ý» chỉ báo "cần chạy bằng
   GiongViet" vì dữ liệu mẫu không có mã loại. Bản thật không bị.
