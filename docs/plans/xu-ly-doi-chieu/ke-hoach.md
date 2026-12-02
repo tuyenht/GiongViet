@@ -2,6 +2,59 @@
 
 ---
 
+## ĐỢT SỬA SONG SONG 2/12/2026 (sáng) — đọc trước cả khối dưới
+
+Chủ dự án cho phép tự quyết và chạy nhiều phiên cùng lúc. Năm phiên, mỗi phiên một nhóm
+màn, mỗi phiên một nhánh riêng; đã gộp cả năm vào nhánh `gop-261202`.
+
+| Phiên | Nhánh | Kết quả từng dòng |
+|---|---|---|
+| Thư viện giọng | `claude/sua-thu-vien-giong-d1f9da` | `ket-qua-gv-giong.md` |
+| Văn bản ghép | `claude/sua-van-ban-ghep-f06bc3` | `ket-qua-gv-ghep.md` |
+| Soát văn bản + Xuất file | `claude/sua-soat-va-xuat-c0f15a` | `ket-qua-gv-soat-xuat.md` |
+| Màn hình chính + menu | `claude/sua-man-hinh-chinh-dcdf22` | `ket-qua-gv-man-chinh.md` |
+| Cài đặt + Từ điển | `claude/sua-cai-dat-tu-dien-b2f414` | `ket-qua-gv-caidat-tudien.md` |
+
+Bảy lỗi đang sống ở mục A bên dưới đều đã có bản sửa trong các nhánh ấy. Mỗi tệp kết quả
+có mục "phải xem trên cửa sổ thật" — các phiên KHÔNG được mở cửa sổ, nên phần đó chưa ai nhìn.
+
+**Sửa thêm ở bước gộp** (ngoài năm phiên):
+- `DocCongDuc.py`, `doc_cau_hinh`: thiết lập đã lưu không đọc lại được sau khi mở lại
+  chương trình (đòi tệp `cauhinh.ini` rời còn trên đĩa; đọc mục `[Giọng Việt]` trong khi
+  `save_config` ghi `[GiongDoc]`). Bài canh: `tests/kiem_nho_thiet_lap.py`, đỏ 13 chỗ trước khi sửa.
+- Thẻ «Cần chú ý»: hai phiên làm hai cách. Nay: ngoài màn chính thẻ tự tính nền; bảng soát
+  mở thì thẻ đếm theo bảng; bấm một loại luôn là mở/lọc bảng soát theo loại ấy.
+- Bốn điểm do lượt soát chỗ nối tìm ra: phím cách trên một nút lại bật đọc bài · thông báo
+  "xuất xong" bị hẹn giờ cũ tắt · rời Từ điển bằng Ctrl+K/Ctrl+G không dừng nghe thử · mã
+  giọng đã lưu không còn trong danh sách thì lùi về giọng đầu (`src/core/cau_noi.py`).
+
+**Đã đo trên bản `.exe` dựng lại lúc 07:53 ngày 2/12** (từ nhánh đã gộp):
+- `py tests/KiemBanExe.py`: đạt hết. `node tests/KiemBanExe_doc.mjs`: 2 lần đạt hết; lần chạy
+  ĐẦU TIÊN ngay sau khi đóng gói lệch 1 phép — danh sách giọng rỗng đúng lúc mô hình báo sẵn
+  sàng (tiếng vẫn ra). Không tái hiện được ở hai lần sau; nghi chạy đua lúc mở lần đầu.
+- Dạo cả bảy màn qua cổng gỡ lỗi, không lỗi JavaScript nào: lọc «Nữ» 53 giọng · «Nam» 48 ·
+  Cài đặt còn MỘT nhóm «Chung», có nút «Đặt lại mặc định» · Từ điển có nút nhập CSV · thẻ
+  «Cần chú ý» tự đếm · bảng Soát mở mà hai đoạn văn vẫn hiện · hộp Xuất in ước tính thật
+  («1,1 MB · khoảng 32 giây») và có hàng Khoảng lặng · menu còn 6 mục mờ (trước là 12).
+- `py tests/TuKiemGiaoDien.py` (từ mã nguồn): 88/88. Cổng kiểm: 52/53 bài canh xanh, đỏ đã
+  biết là `_soi.mjs`.
+- Bản giao `_giao\GiongViet` dựng lại 08:13, ba phép canh ngược đều OK. Dòng "Dung lượng:
+  0.00 GB" trong thông báo của `DongGoi_Giao.bat` là lỗi hiển thị (thư mục thật ~1,3 GB).
+- CHƯA đo trên cửa sổ thật: kéo thả tệp, nhân bản giọng, đồng bộ Google Sheet thật, mọi thứ
+  cần mắt nhìn (vị trí menu «⋯», khoảng cách, màu).
+
+**Còn nợ, biết rõ:**
+- `moi_nghe_toan_bo` gọi `moi_dat_doan(self._doan)` khi đang nghe riêng một đoạn: danh sách
+  tên–số bị dựng lại như văn bản thường. Chưa sửa.
+- `thongKeTaiLieu` đọc `h.tocDo` thay vì `h.chinh.tocDo`: thời lượng ước tính không đổi theo
+  thanh Tốc độ. Chưa sửa.
+- Kéo thả tệp dùng `webview.dom._dnd_state` (API riêng của pywebview): chưa thử trên cửa sổ thật.
+- Bản xem thử trong trình duyệt (không có Python): bấm thẻ «Cần chú ý» chỉ báo "cần chạy bằng
+  GiongViet" vì dữ liệu mẫu không có mã loại. Bản thật không bị.
+- Gỡ ~1.800 dòng Tkinter chết, gốc L3/L4: chưa đụng.
+
+---
+
 ## TRẠNG THÁI HIỆN TẠI — soát lại 2/12/2026
 
 **Đọc khối này trước. Mọi thứ bên dưới là ghi chép của ngày 19/8 và đã lạc hậu nhiều chỗ**
