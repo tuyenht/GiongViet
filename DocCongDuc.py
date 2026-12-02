@@ -286,11 +286,18 @@ TUDIEN_MAC_DINH = {
     "/\\bApple\\b/i": "Áp-pồ", "/\\bGoogle\\b/i": "Gu-gồ", "/\\bFacebook\\b/i": "Phây-búc", 
     "/\\bYoutube\\b/i": "Yêu-túp", "/\\bMicrosoft\\b/i": "Mai-cờ-rô-xốp", 
     "/\\bTikTok\\b/i": "Tích-tóc", "/\\bDeloitte\\b/i": "Đì-loi", 
-    "/\\bMcKinsey\\b/i": "Mắc-kin-di", "/\\bKubernetes\\b/i": "Ciu-bơ-nét-tịt", 
-    "/\\bPython\\b/i": "Phai-thon", "/\\bChatGPT\\b/i": "Chát-gi-pi-ti", 
+    # MỖI ÂM TIẾT viết ở đây phải là âm tiết tiếng Việt đọc được. Viết kiểu
+    # "lai-xtrim" thì tầng phát âm không ghép nổi "xtr", đánh vần chữ x thành
+    # "ếch" — chủ dự án nghe "lai ếch trim" trên bản .exe ngày 2/12/2026. Cùng
+    # họ: "gi" đứng riêng mất nguyên âm, "goép" tách thành "go ép", "ciu" ra
+    # "xiu". Bài canh: tests/kiem_tu_muon_mac_dinh.py.
+    "/\\bMcKinsey\\b/i": "Mắc-kin-di", "/\\bKubernetes\\b/i": "Kiu-bơ-nét-tịt",
+    "/\\bPython\\b/i": "Phai-thon", "/\\bChatGPT\\b/i": "Chát-di-pi-ti",
     "/\\bAI\\b/": "Ây-Ai", "/\\bCEO\\b/": "Xi-i-ô", "/\\bCFO\\b/": "Xi-ép-ô",
-    "/\\bmarketing\\b/i": "ma-két-tinh", "/\\blivestream\\b/i": "lai-xtrim", 
-    "/\\bvideo\\b/i": "vi-đê-ô", "/\\bapp\\b/i": "áp", "/\\bweb\\b/i": "goép",
+    "/\\bmarketing\\b/i": "ma-két-tinh", "/\\blive[ -]?stream(?:s|ing)?\\b/i": "lai-trim",
+    # "web" KHÔNG có mục riêng: tầng phát âm tự đọc đúng theo tiếng Anh, còn
+    # cách viết "goép" trước đây lại ra hai tiếng "go ép".
+    "/\\bvideo\\b/i": "vi-đê-ô", "/\\bapp\\b/i": "áp",
 
     "TX": "Thị xã", "NCT": "Người cao tuổi", "CCB": "Cựu chiến binh",
     "PN": "Phụ nữ", "TN": "Thanh niên", "VN": "Việt Nam", "Bt": "Bí thư",
