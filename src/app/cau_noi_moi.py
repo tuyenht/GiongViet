@@ -812,7 +812,18 @@ class ApiMoi(Api):
         self._trong_so_cache.clear()
 
         # Dựng lại toàn bộ playlist với bản dịch mới và tự động nạp trước tiêu điểm
-        if self._doan:
+        if self._loai_tai_lieu == "congduc" and self._records:
+            # Cùng lý do với moi_dat_phong_cach: đổi ngôn ngữ không được biến
+            # danh sách tên–số thành văn bản thường. Bản dịch do bộ đọc làm lúc
+            # phát từng mẩu, không phụ thuộc loại tài liệu.
+            self._dung_lai_playlist_moi()
+            # Giữ chỗ giao diện đang chỉ: nó gửi vi_tri và KHÔNG gửi lại bài, nên
+            # để index = 0 là màn hình chỉ đoạn 121 mà máy đọc từ người thứ nhất.
+            # Danh sách tên–số: mẩu thứ n chính là đoạn thứ n.
+            if vi_tri and self._playlist:
+                self._bo_doc.index = min(max(int(vi_tri) - 1, 0),
+                                         len(self._playlist) - 1)
+        elif self._doan:
             if vi_tri:
                 self.moi_dat_doan_giu_vi_tri(self._doan, vi_tri)
             else:
@@ -841,7 +852,16 @@ class ApiMoi(Api):
         if pc:
             self._cfg["phong_cach"] = ten_phong_cach
             self._bo_doc.cap_nhat_cfg(self._cfg)
-            if self._doan:
+            if self._loai_tai_lieu == "congduc" and self._records:
+                # Danh sách tên–số: dựng lại ĐÚNG LOẠI. moi_dat_doan_giu_vi_tri
+                # đặt _loai_tai_lieu = "vanban", tức đổi phong cách là danh sách
+                # thành văn bản thường.
+                # Đang đọc thì đọc TIẾP từ chỗ đã giữ, như văn bản thường vẫn
+                # làm: phong cách đổi ngay trên màn chính, người dùng thấy bộ
+                # đọc, không có lý do để loa im.
+                if self._dung_lai_playlist_moi() == "tam_dung":
+                    self._bo_doc.phat()
+            elif self._doan:
                 self.moi_dat_doan_giu_vi_tri(self._doan)
         return {"phongCach": ten_phong_cach}
 
@@ -1807,7 +1827,7 @@ class ApiMoi(Api):
         Không đọc cũng không đổi bài máy đọc đang giữ, nên gọi lúc nào cũng
         được, kể cả giữa lúc đang phát.
         """
-        return soat_moi.chu_y(doan, self._tudien)
+        return soat_moi.chu_y(doan, self._tudien, self._cfg.get("so_ky_tu", 280))
 
     def moi_dat_quy_tac(self, khoa, bat):
         """Bật/tắt một quy tắc chuẩn hoá.

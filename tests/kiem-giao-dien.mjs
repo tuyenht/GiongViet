@@ -1943,6 +1943,34 @@ console.log('\n[X] Hoàn tác, Cắt, Sao chép, Dán, Ngắt đoạn bấm từ
   await lenh('Hoàn tác');
   ok(bai() === 'mot|hai', 'rồi tới đoạn trước, cả lượt gõ một bước', bai());
 
+  {
+    // Ở màn khác (Từ điển, Cài đặt) thì Ctrl+Z không được hoàn tác bài đang khuất.
+    go(1, 'mot khac');
+    chay("dangGoDoan = { ten: '', n: 0, goc: '' }");
+    chay("S = { ...S, man: 'tudien' }");
+    batSuKien.keydown({ key: 'z', ctrlKey: true, target: { closest: () => null, tagName: 'DIV' }, preventDefault() {} });
+    ok(bai() === 'mot khac|hai', 'Ctrl+Z ở màn Từ điển không đụng tới bài', bai());
+    chay("S = { ...S, man: 'chinh' }");
+    batSuKien.keydown({ key: 'z', ctrlKey: true, target: { closest: () => null, tagName: 'DIV' }, preventDefault() {} });
+    ok(bai() === 'mot|hai', 'về màn chính thì Ctrl+Z hoàn tác bình thường', bai());
+
+    // Bài mới nạp vào CÙNG TÊN không được thừa hưởng lịch sử của bài cũ.
+    go(1, 'chu cua bai cu');
+    chay("dangGoDoan = { ten: '', n: 0, goc: '' }");
+    chay("datTaiLieu({ ten: 'x.txt', doan: [{ kieu: 'body', chu: 'bai moi' }] })");
+    ok(!chay("hoanTac('x.txt')") && bai() === 'bai moi',
+       'nạp bài mới cùng tên: Ctrl+Z không lôi chữ của bài cũ ra đè', bai());
+
+    // Dấu thanh rời (kiểu gõ "Unicode tổ hợp", tệp từ macOS) phải còn nguyên.
+    const roi = 'Nguyễn Văn Hùng'.normalize('NFD');
+    chay(`datTaiLieu({ ten: 'x.txt', doan: [{ kieu: 'body', chu: ${JSON.stringify(roi)} }] })`);
+    ok(bai() === 'Nguyễn Văn Hùng', 'bài nạp vào được dồn dấu về dạng liền', bai());
+    ok(chay(`locKyTuLa(${JSON.stringify(roi)})`) === 'Nguyễn Văn Hùng',
+       '"Làm sạch ký tự lạ" không xoá dấu tiếng Việt', chay(`locKyTuLa(${JSON.stringify(roi)})`));
+    ok(chay(`locKyTuLa('Tổ ☎ họp')`) === 'Tổ họp', 'mà ký tự lạ thật thì vẫn bỏ');
+    datBai('mot', 'hai');
+  }
+
   go(1, 'tam'); go(1, 'mot');         // gõ rồi tự xoá về như cũ
   ok(!chay("hoanTac('x.txt')"), 'bước không đổi gì thì không tính là một lần hoàn tác');
   chay("dangGoDoan = { ten: '', n: 0, goc: '' }");

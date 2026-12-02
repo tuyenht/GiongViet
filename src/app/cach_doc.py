@@ -22,6 +22,8 @@ TRAN_SO = 10 ** 12
 _TIEN = re.compile(
     r"\d[\d.,]*\s*(?:tỷ|tỉ|triệu|tr|củ|nghìn|ngàn|k)?\s*(?:đồng|đ|vnđ|vnd|₫)?",
     re.I)
+_DUOI_TIEN = re.compile(
+    r"\s*(tỷ|tỉ|triệu|tr|củ|nghìn|ngàn|k)?\s*(đồng|đ|vnđ|vnd|₫)?\s*", re.I)
 _CO_DON_VI = re.compile(r"tỷ|tỉ|triệu|tr|củ|nghìn|ngàn|k", re.I)
 _THAP_PHAN = re.compile(r"(\d+)[.,](\d{1,2})")
 _PHAN_CACH = re.compile(r"\d{1,3}([.,])\d{3}(?:\1\d{3})*")
@@ -65,6 +67,12 @@ def tri_so_tien(chu):
     # lên loa thì không được tự đoán như thế — để nguyên văn cho người soát.
     if _PHAN_CACH.fullmatch(so) and _CO_DON_VI.search(duoi):
         return None
+    # Tách đơn vị khỏi ký hiệu tiền trước khi giao cho engine. parse_money đòi
+    # ranh giới từ sau đơn vị, nên "500kđ" bị bỏ mất chữ k và đọc thành "năm
+    # trăm đồng" — sai một nghìn lần, trên loa, trước mặt người góp.
+    tach = _DUOI_TIEN.fullmatch(duoi)
+    if tach:
+        duoi = (tach.group(1) or "") + (" đ" if tach.group(2) else "")
     try:
         n = engine.parse_money(so + duoi)
     except ValueError:
@@ -249,8 +257,17 @@ def o_excel(v) -> str:
         return v.strftime("%d/%m/%Y")
     if isinstance(v, datetime.time):
         return v.strftime("%H:%M")
-    if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
-        return str(int(v))
+    if isinstance(v, float) and abs(v) < 1e15:
+        # Ô công thức mang sai số dấu phẩy động: 0.1*3*1e6 ra 300000.00000000006.
+        # Excel hiện 300.000; đưa nguyên chuỗi kia cho máy đọc là đọc ra một
+        # dãy chữ số vô nghĩa. Giữ 15 chữ số CÓ NGHĨA (sai số nằm ở chữ số thứ
+        # 16-17), không làm tròn theo số lẻ: số lớn thì sai số cũng lớn theo.
+        gon = format(v, ".15g")
+        if "e" in gon or "E" in gon:
+            gon = format(float(gon), ".12f")
+        if "." in gon:
+            gon = gon.rstrip("0").rstrip(".")
+        return gon if gon not in ("-0", "") else "0"
     return str(v).strip()
 
 

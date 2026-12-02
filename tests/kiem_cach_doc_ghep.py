@@ -180,5 +180,25 @@ try:
 finally:
     cau_noi_moi.urllib.request.urlopen = goc_mo
 
+print()
+print("--- Đơn vị viết DÍNH LIỀN ký hiệu tiền không được làm rơi đơn vị ---")
+for chu, muon in (("500kđ", 500_000), ("5trđ", 5_000_000), ("1 triệuđ", 1_000_000),
+                  ("1,5 triệuđ", 1_500_000), ("300 nghìnđồng", 300_000),
+                  ("20kVND", 20_000), ("500k đ", 500_000), ("500.000đ", 500_000),
+                  ("2 triệu đồng", 2_000_000), ("500", 500)):
+    ok(cach_doc.tri_so_tien(chu) == muon, f"{chu!r} là {muon:,} đồng".replace(",", "."),
+       cach_doc.tri_so_tien(chu))
+ok("năm trăm nghìn" in cach_doc.doc_o("500kđ", "Số tiền"),
+   "lời đọc của '500kđ' là năm trăm nghìn đồng", cach_doc.doc_o("500kđ", "Số tiền"))
+ok(cach_doc.tri_so_tien("2.000.000 triệu") is None,
+   "số đã đủ ba nhóm mà còn thêm 'triệu' vẫn để nguyên văn cho người soát")
+
+print()
+print("--- Ô công thức của Excel mang sai số dấu phẩy động ---")
+ok(cach_doc.o_excel(0.1 * 3 * 1e6) == "300000", "0.1*3*1e6 hiện là 300000",
+   cach_doc.o_excel(0.1 * 3 * 1e6))
+ok(cach_doc.o_excel(1234.5) == "1234.5" and cach_doc.o_excel(500000.0) == "500000"
+   and cach_doc.o_excel(-2.50) == "-2.5", "số lẻ thật và số nguyên giữ đúng")
+
 print(f"\n{'XANH — cách đọc chạy thật' if not loi else f'ĐỎ — {loi} chỗ lệch'}")
 sys.exit(1 if loi else 0)

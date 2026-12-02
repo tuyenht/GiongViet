@@ -84,7 +84,10 @@ function locGiong(S, D) {
   const loc = S.giongLoc || 'tatca';
   const gioi = S.giongGioi || 'Tất cả';
   const vung = S.giongVung || 'Tất cả';
-  const tim = (S.giongTim || '').trim().toLowerCase();
+  // Tìm KHÔNG phân biệt dấu: gõ "hoai my" phải ra "Hoài My".
+  const boDau = (x) => String(x || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const tim = boDau((S.giongTim || '').trim());
   const dsNgonNguLoc = S.giongNgonNgu || [];
   const hop = (g) => {
     if (loc === 'dangu' && !g.daNgonNgu) return false;
@@ -94,7 +97,7 @@ function locGiong(S, D) {
       if (!g.daNgonNgu && !dsNgonNguLoc.includes(g.ngonNgu || 'vi')) return false;
     }
     if (!tim) return true;
-    return `${g.ten} ${g.moTa} ${g.phu}`.toLowerCase().includes(tim);
+    return boDau(`${g.ten} ${g.moTa} ${g.phu}`).includes(tim);
   };
   return {
     cuaToi: loc === 'cosan' ? [] : cuaToi.filter(hop),

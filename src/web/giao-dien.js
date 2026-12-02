@@ -1691,6 +1691,11 @@ function locDongTheoQuyTacVBG(cur, dem) {
 }
 
 function ghepMotCauVBG(cur, r) {
+  /* Mốc đánh dấu chỗ một ô trống vừa được thế vào câu. Ký tự vùng dùng riêng của
+     Unicode: không gõ được từ bàn phím, không có trong bảng tính bình thường. */
+  const VBG_MOC_TRONG = String.fromCharCode(0xE000);
+  const VBG_GIOI_TU_TRUOC_O_TRONG = new RegExp(
+    '(^|\\s)(ở|tại|của|cho|với|từ|đến|thuộc|là)\\s*' + VBG_MOC_TRONG, 'gi');
   /* Thay MỘT lượt, không thay lần lượt từng cột: giá trị của cột này mà chứa
      "{...}" thì không bị cột sau đè lên. Biến không cột nào cấp thì bỏ. */
   const goc = (cur.T && cur.T.mau) || '';
@@ -1705,7 +1710,8 @@ function ghepMotCauVBG(cur, r) {
                               : /đồng$/i.test(noi)
                                 || (c && c.read === 'Số tiền' && vbgSoTien(val) === null);
     if (/(^|\s)ngày\s+$/i.test(goc.slice(0, viTri))) noi = noi.replace(/^ngày\s+/i, '');
-    return noi + (duoi && !boDuoi ? duoi : '');
+    // Ô trống để lại MỐC, để bước dọn bên dưới biết giới từ nào thật sự bị bỏ rơi.
+    return (noi === '' ? VBG_MOC_TRONG : noi) + (duoi && !boDuoi ? duoi : '');
   });
   /* Ô trống để lại câu què, và máy đọc to nguyên câu ấy:
        "Xin tán thán Trần Thị Bích, ở, đã công đức 1.200.000 đồng."
@@ -1714,9 +1720,14 @@ function ghepMotCauVBG(cur, r) {
   /* `\b` của JavaScript chỉ biết chữ cái ASCII, nên `\b(ở|tại|…)` KHÔNG khớp
      được từ tiếng Việt có dấu — dùng (^|\s) mới bắt đúng. Đã đo: thiếu chỗ này
      thì "ở," vẫn nằm nguyên trong câu. */
+  /* CHỈ bỏ giới từ đứng ngay trước một Ô TRỐNG (có mốc). Bản trước bỏ mọi giới
+     từ đứng trước dấu câu, kể cả khi nó là CHỮ TRONG Ô: "Lê Văn Tại, ở Hà Nội"
+     bị đọc thành "Lê Văn, ở Hà Nội", "Thôn Từ." thành "Thôn." — đọc sai tên
+     người trước cả chùa. */
   return cau
-    // 1. bỏ giới từ bị bỏ rơi ngay trước dấu câu ("… , ở , …")
-    .replace(/(^|\s)(ở|tại|của|cho|với|từ|đến|thuộc|là)\s*(?=[,.;:])/gi, '$1')
+    // 1. bỏ giới từ bị bỏ rơi ngay trước ô trống ("… , ở , …"), rồi gỡ mốc
+    .replace(VBG_GIOI_TU_TRUOC_O_TRONG, '$1')
+    .split(VBG_MOC_TRONG).join('')
     // 2. dồn dấu câu trùng — phải chạy SAU bước 1, vì chính bước 1 sinh ra chúng
     .replace(/\s+([.,;:])/g, '$1')
     .replace(/([,;:])[\s,;:]*(?=[,.;:])/g, '')
@@ -2334,6 +2345,12 @@ function tenKhongTrung(goc, dsCo) {
 function datTaiLieu(kq) {
   if (!kq) return;
   if (kq.loi) { moBao(kq.loi); return; }
+  /* Mọi bài vào chương trình đều dồn dấu về dạng liền (NFC). Bộ soát coi dấu
+     thanh rời là "ký tự lạ" và mời bấm Làm sạch — bấm là mất sạch dấu. */
+  if (Array.isArray(kq.doan)) {
+    kq = { ...kq, doan: kq.doan.map((d) => (d && typeof d.chu === 'string'
+      ? { ...d, chu: d.chu.normalize('NFC') } : d)) };
+  }
 
   /* Tên tệp là KHOÁ của TAI_LIEU, nên hai bài cùng tên là bài sau ĐÈ bài trước.
      Nặng nhất là đường dán: moi_dan_van_ban luôn trả tên cố định "Văn bản đã
@@ -2371,6 +2388,10 @@ function datTaiLieu(kq) {
   }
   // Vừa nạp từ đĩa thì trong bộ nhớ đúng bằng trên đĩa — sạch cờ chưa lưu.
   chuaLuu.delete(ten);
+  /* Lịch sử Hoàn tác đánh theo TÊN bài. Bài mới nạp vào cùng tên (dán lần nữa
+     sau khi đóng "Văn bản đã dán") mà còn lịch sử cũ thì Ctrl+Z lôi chữ của
+     bài đã đóng ra đè lên bài mới. */
+  delete STACK_UNDO[ten];
   TAI_LIEU[ten] = {
     /* KHÔNG có đoạn rỗng - bỏ ngay lúc nạp, đúng bản thiết kế. Giữ lại thì
        văn bản hiện những dòng đánh số mà không có chữ nào, và mọi thứ bám theo
@@ -3491,7 +3512,8 @@ const LENH = {
     'Máy đọc chậm hơn thời lượng bài đọc chừng bốn lần, nên bài dài phải chờ.',
   ]),
   'Danh sách phím tắt': () => moHopTin('Danh sách phím tắt',
-    MENUS.flatMap(([, ds]) => ds).filter(([, p]) => p)
+    // Mục menu còn "Chưa làm" thì phím của nó cũng chưa có: đừng liệt kê.
+    MENUS.flatMap(([, ds]) => ds).filter(([, p, chuaLam]) => p && !chuaLam)
       .concat([['Nghe toàn bộ / Tạm dừng', 'Space']])),
   'Giới thiệu Giọng Việt': () => moHopTin('Giới thiệu Giọng Việt', [
     'Giọng Việt — chương trình đọc văn bản tiếng Việt thành tiếng nói.',
@@ -4018,8 +4040,14 @@ document.addEventListener('click', async (e) => {
     TAI_LIEU[ten] = tl;
     danhDauSua();
 
-    const dangDoc = S.view === 'dang_doc';
-    const giuPos = (dangDoc || S.view === 'tam_dung') && S.pos > 0 ? S.pos : 1;
+    /* Chỉ giữ chỗ đang đọc khi thứ đang đọc CHÍNH LÀ bản ghép này (ghép lại để
+       cập nhật). Đang đọc dở một tệp KHÁC ở đoạn 30 mà giữ số 30 ấy thì máy
+       đọc danh sách từ người thứ 30, bỏ mất lời mở đầu và 29 người đầu. Khi là
+       tệp khác: dừng hẳn rồi mở bản ghép từ đầu. */
+    const cungBai = tenTepDangXem(S) === ten;
+    const dangDoc = cungBai && S.view === 'dang_doc';
+    const giuPos = cungBai && (dangDoc || S.view === 'tam_dung') && S.pos > 0 ? S.pos : 1;
+    if (!cungBai && (S.view === 'dang_doc' || daTamDung)) dungPhat();
 
     const tabs = tabDangMo(S).slice();
     let idxTab = tabs.indexOf(ten);
@@ -4044,7 +4072,8 @@ document.addEventListener('click', async (e) => {
         const the = theCuaDoan(S, i + 1);
         return the ? { ...d, the } : d;
       });
-      api('moi_dat_doan_giu_vi_tri', doanGui, giuPos);
+      if (cungBai) api('moi_dat_doan_giu_vi_tri', doanGui, giuPos);
+      else api('moi_dat_doan', doanGui);
     }
     // Báo số dòng THẬT SỰ đã ghép, tức số sau khi lọc — không phải số dòng thô
     // của bảng tính. Bật "Bỏ dòng thiếu" mà vẫn báo số cũ là nói sai.
@@ -5230,10 +5259,13 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey && ['1', '2', '3'].includes(e.key)) {
     e.preventDefault(); return dat(datThe(S, THE_CAM_XUC[+e.key - 1][0]));
   }
-  if (c && k === 'z' && !e.shiftKey) {
+  /* Chỉ khi bài đang HIỆN trên màn (màn chính, kể cả lúc bảng soát mở). Ở Từ
+     điển hay Cài đặt mà bấm Ctrl+Z thì không được âm thầm hoàn tác bài đang khuất. */
+  const baiDangHien = S.man === 'chinh' || S.man === 'soat';
+  if (baiDangHien && c && k === 'z' && !e.shiftKey) {
     if (hoanTac(tenTepDangXem(S))) { e.preventDefault(); return; }
   }
-  if (c && (k === 'y' || (e.shiftKey && k === 'z'))) {
+  if (baiDangHien && c && (k === 'y' || (e.shiftKey && k === 'z'))) {
     if (lamLai(tenTepDangXem(S))) { e.preventDefault(); return; }
   }
   if (e.key === '[' || e.key === ']') {
@@ -6460,7 +6492,10 @@ function moHopDayTuPhatAm(tu) {
 }
 
 function locKyTuLa(text) {
-  return String(text || '')
+  /* Dồn dấu về dạng liền (NFC) TRƯỚC khi lọc. Tệp gõ kiểu "Unicode tổ hợp" hay
+     lưu trên macOS để dấu thanh thành ký tự rời (U+0300…); bộ lọc bên dưới
+     không cho các ký tự ấy qua, nên "Nguyễn Văn Hùng" ra "Nguye n Va n Hu ng". */
+  return String(text || '').normalize('NFC')
     .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
     .replace(/[^\x20-\x7E\u00A0-\u024F\u1EA0-\u1EF9.,;:!?\-–—/()\[\]{}'\"“”‘’…%+*&@#°²³\s\n\r]/g, ' ')
     .replace(/\s{2,}/g, ' ')

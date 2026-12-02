@@ -280,8 +280,31 @@ const tl = chay(`TAI_LIEU['Thử (Ghép).txt']`);
 ok(tl && tl.doan.map((d) => d.chu).join('|') === cau().join('|'), 'bài mở ra đúng bằng bản xem trước');
 ok(tl && tl.doan.filter((d) => d.dong).length === 5 && !tl.doan[0].dong && !tl.doan[tl.doan.length - 1].dong
    && tl.doan.find((d) => d.chu === 'Xen.').dong, 'đoạn sinh từ bảng tính được đánh dấu, lời đầu lời cuối thì không');
-const gui = goi.filter((g) => g[0] === 'moi_dat_doan_giu_vi_tri').pop();
+// Mở lần đầu: bài đang xem KHÔNG phải bản ghép này, nên gửi theo đường "bài mới".
+const gui = goi.filter((g) => g[0] === 'moi_dat_doan' || g[0] === 'moi_dat_doan_giu_vi_tri').pop();
 ok(gui && gui[1].some((d) => d.chu === '1. An góp năm trăm nghìn đồng.'), 'bộ đọc nhận đúng lời đã đổi theo «Cách đọc»');
+ok(gui && gui[0] === 'moi_dat_doan' && chay('S.pos') === 1,
+   'mở bản ghép lần đầu: đọc từ đoạn 1, không mượn chỗ đang đọc của bài khác', `${gui && gui[0]} · pos ${chay('S.pos')}`);
+{
+  // Đang đọc dở MỘT TỆP KHÁC ở đoạn 30 rồi bấm "Mở bản ghép để nghe".
+  const tabKhac = chay(`tabDangMo(S).findIndex((t) => t !== 'Thử (Ghép).txt')`);
+  chay(`S = { ...S, man: 'vanbanghep', activeByProfile: { ...S.activeByProfile, [S.profile]: ${tabKhac} }, view: 'dang_doc', pos: 30, sel: 30 }`);
+  const truoc = goi.length;
+  await bam('[data-vbg="apdung"]'); await nhuong();
+  const sau = goi.slice(truoc).filter((g) => g[0] === 'moi_dat_doan' || g[0] === 'moi_dat_doan_giu_vi_tri').pop();
+  ok(sau && sau[0] === 'moi_dat_doan' && chay('S.pos') === 1 && chay('S.view') !== 'dang_doc',
+     'đang đọc tệp khác ở đoạn 30: bản ghép mở ra từ đoạn 1, tiếng của tệp kia dừng hẳn',
+     `${sau && sau[0]} · pos ${chay('S.pos')} · view ${chay('S.view')}`);
+  ok(goi.slice(truoc).some((g) => g[0] === 'moi_dung'), 'có ra lệnh dừng cho bộ đọc');
+  // Còn khi đang đọc CHÍNH bản ghép ở đoạn 3 mà ghép lại để cập nhật thì giữ chỗ.
+  chay(`S = { ...S, man: 'vanbanghep', view: 'dang_doc', pos: 3, sel: 3 }`);
+  const truoc2 = goi.length;
+  await bam('[data-vbg="apdung"]'); await nhuong();
+  const sau2 = goi.slice(truoc2).filter((g) => g[0] === 'moi_dat_doan' || g[0] === 'moi_dat_doan_giu_vi_tri').pop();
+  ok(sau2 && sau2[0] === 'moi_dat_doan_giu_vi_tri' && sau2[2] === 3 && chay('S.pos') === 3,
+     'đang đọc chính bản ghép ở đoạn 3 rồi ghép lại: giữ đúng chỗ', `${sau2 && sau2[0]} · ${sau2 && sau2[2]}`);
+  chay(`S = { ...S, view: 'san_sang', pos: 1, sel: 1 }`);
+}
 ok((await daLuu()).maus[0].tenTep === 'Thử (Ghép).txt', 'mẫu nhớ bài nó đã ghép ra');
 
 await bam('[data-vbgtaomau]', { vbgtaomau: 'ketqua' });

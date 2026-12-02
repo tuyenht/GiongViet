@@ -140,6 +140,48 @@ ok(len(api._playlist) == so_mau_day_du and
    "playlist van dung theo mau cau cua danh sach", len(api._playlist))
 api._cfg["doc_so_bang_chu"] = truoc
 
+print()
+print("--- M. Doi phong cach, doi ngon ngu khi dang mo danh sach: van la DANH SACH ---")
+import DocCongDuc as _engine
+for nhan, goi_ham in (
+    ("doi phong cach", lambda: api.moi_dat_phong_cach(
+        next(t for t in _engine.PHONG_CACH if t != api._cfg.get("phong_cach")))),
+    ("doi ngon ngu dich", lambda: api.moi_dat_ngon_ngu("vi", "en")),
+    ("doi ngon ngu ve lai tieng Viet", lambda: api.moi_dat_ngon_ngu("auto", "vi")),
+):
+    api.moi_doc_danh_sach(TEP)
+    so_mau_day_du = len(api._playlist)
+    goi_ham()
+    ok(api._loai_tai_lieu == "congduc" and bool(api._records)
+       and len(api._playlist) == so_mau_day_du
+       and any(s.get("loai") == "nguoi" for s in api._playlist),
+       f"{nhan}: tai lieu van la danh sach, du mau",
+       f"{api._loai_tai_lieu} · {len(api._playlist)}/{so_mau_day_du}")
+
+# Giao dien gui kem cho dang chi va KHONG gui lai bai: Python phai giu dung cho do.
+api.moi_doc_danh_sach(TEP)
+api.moi_dat_ngon_ngu("vi", "en", 3)
+ok(api._bo_doc.index == 2, "doi ngon ngu kem vi_tri = 3: bo doc dung o mau thu 3",
+   api._bo_doc.index)
+api.moi_dat_ngon_ngu("auto", "vi", 999)
+ok(api._bo_doc.index == len(api._playlist) - 1,
+   "vi_tri vuot qua cuoi danh sach thi kep ve mau cuoi", api._bo_doc.index)
+api.moi_dat_ngon_ngu("auto", "vi")
+
+# Dang doc ma doi phong cach: doc TIEP, khong de loa im.
+api.moi_doc_danh_sach(TEP)
+so_lan_phat = []
+api._bo_doc.phat = lambda *a, **k: so_lan_phat.append(1)
+that = api._dung_lai_playlist_moi
+api._dung_lai_playlist_moi = lambda: (that(), "tam_dung")[1]   # coi nhu dang doc do
+api.moi_dat_phong_cach(next(t for t in _engine.PHONG_CACH if t != api._cfg.get("phong_cach")))
+ok(len(so_lan_phat) == 1 and api._loai_tai_lieu == "congduc",
+   "dang doc danh sach ma doi phong cach: phat tiep dung mot lan", len(so_lan_phat))
+api._dung_lai_playlist_moi = that
+so_lan_phat.clear()
+api.moi_dat_phong_cach(next(t for t in _engine.PHONG_CACH if t != api._cfg.get("phong_cach")))
+ok(len(so_lan_phat) == 0, "khong dang doc thi doi phong cach KHONG tu phat", len(so_lan_phat))
+
 api._huy_hen_nap_truoc()
 api._don_dep()
 import shutil

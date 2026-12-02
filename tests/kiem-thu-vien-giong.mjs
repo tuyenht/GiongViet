@@ -394,6 +394,13 @@ console.log('--- Thanh lọc, trạng thái rỗng, chân màn ---');
   batSuKien.change.forEach((f) => f({ target: { id: 'locVungGiong', value: 'Miền Nam', dataset: {}, closest: () => null, matches: () => false } }));
   ok(chay('S.giongVung') === 'Miền Nam', 'đổi ô vùng miền thì lọc theo');
   ok(new RegExp(`Đang xem ${loc({ giongVung: 'Miền Nam' }).length} trên`).test(chuThuong(HTML)), 'chân màn đếm đúng số giọng đang xem');
+  {
+    // Tìm KHÔNG phân biệt dấu: gõ không dấu phải ra giọng có dấu.
+    const coDau = loc({}).find((g) => /[^\x00-\x7f]/.test(g.ten));
+    const khongDau = coDau.ten.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+    ok(loc({ giongTim: khongDau }).some((g) => g.ten === coDau.ten),
+       'tìm không dấu vẫn ra giọng có dấu', `${khongDau} → ${coDau.ten}`);
+  }
   chay(`dat({...S, giongVung: 'Tất cả', giongTim: 'zzzz'})`);
   const than = chay('veThanGiong(S, duLieuGiong)');
   ok(/Không có giọng nào khớp/.test(than) && !/Giọng của tôi|data-nhanbangiong/.test(than), 'không khớp thì chỉ nói không khớp');

@@ -109,6 +109,23 @@ ok(!/,\s*ở\s*,/.test(cauThieuDiaChi) && !/\bở,/.test(cauThieuDiaChi),
 ok(cauThieuDiaChi.includes('Trần Thị Bích') && cauThieuDiaChi.includes('1.200.000'),
    'nhưng vẫn giữ đủ tên và số tiền');
 
+console.log('\n--- B2. Chữ TRONG Ô trùng với giới từ thì KHÔNG được bỏ ---');
+{
+  ctx.__cur = MAU_CUR();
+  ctx.__cur.rows = [
+    { A: 'Lê Văn Tại', B: 'Hà Nội', C: '500.000' },
+    { A: 'Nguyễn Văn Đến', B: 'Thôn Từ', C: '200.000' },
+    { A: 'Trần Thị Là', B: '', C: '100.000' },
+  ];
+  ctx.__cur.rule = { trong: false, trung: false, thutu: true };
+  const d = lanVao('locDongTheoQuyTacVBG(__cur)');
+  ok(d[0].includes('Lê Văn Tại,'), 'tên "Lê Văn Tại" còn đủ chữ cuối', d[0]);
+  ok(d[1].includes('Nguyễn Văn Đến,') && d[1].includes('Thôn Từ,'),
+     'tên "…Đến" và địa chỉ "Thôn Từ" còn đủ', d[1]);
+  ok(d[2].includes('Trần Thị Là,') && !/,\s*ở\s*,/.test(d[2]) && !/(^|\s)ở,/.test(d[2]),
+     'tên "…Là" còn đủ, mà chữ "ở" trước ô địa chỉ trống vẫn được bỏ', d[2]);
+}
+
 console.log('\n--- C. Không bỏ sót người chỉ vì thiếu một ô ---');
 // "Bỏ dòng thiếu" cố ý hiểu HẸP: chỉ bỏ dòng mà MỌI ô có biến đều rỗng.
 // Ở buổi lễ, bỏ sót một người vì họ không ghi địa chỉ là chuyện lớn.
