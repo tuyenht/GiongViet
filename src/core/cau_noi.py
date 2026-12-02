@@ -125,7 +125,12 @@ class Api:
                                  "tieuDe": "Không lấy được danh sách giọng",
                                  "ghiChu": str(e)[:180], "phanTram": 0}})
             return
-        if not self._cfg.get("vieneu_voice_id") and self._voices:
+        # Mã giọng đã lưu mà KHÔNG còn trong danh sách đầy đủ (giọng riêng đã xoá
+        # tệp, bản mô hình đổi tên giọng) thì coi như chưa chọn: để nguyên là
+        # màn hình hiện một giọng mà loa đọc bằng giọng khác.
+        ma_dang_luu = self._cfg.get("vieneu_voice_id")
+        if self._voices and (not ma_dang_luu
+                             or all(g.get("id") != ma_dang_luu for g in self._voices)):
             self._cfg["vieneu_voice_id"] = self._voices[0]["id"]
         # Kèm luôn dữ liệu thư viện: danh sách giọng nạp xong sau khi cửa sổ
         # đã hiện, người dùng có thể đang đứng sẵn ở màn hình Thư viện giọng và

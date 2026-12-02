@@ -3316,6 +3316,9 @@ function nhanXuatXong(kq) {
     dat({ ...S, exporting: false, xuatGiaiDoan: 'xong', xuatKetQua: kq });
     return;
   }
+  // Hẹn giờ tắt của một thông báo TRƯỚC đó còn treo thì nó sẽ tắt nhầm thông
+  // báo "xuất xong" này sau vài giây. Thông báo này phải ở lại tới khi người dùng đóng.
+  clearTimeout(henGioBao);
   dat({ ...S, exporting: false, xuatGiaiDoan: null, toast: {
     ten: kq.ten, thoiLuong: kq.thoiLuong, dungLuong: kq.kichThuoc,
     thuMuc: kq.thuMuc || kq.duongDan,
@@ -5203,7 +5206,7 @@ document.addEventListener('keydown', (e) => {
      chữ menu bày ra mà không có gì xảy ra thì cũng là một dạng hứa suông. */
   if (c && k === 's') { e.preventDefault(); return LENH['Lưu'](); }
   if (c && k === 'w') { e.preventDefault(); return LENH['Đóng tệp'](); }
-  if (c && k === 'g') { e.preventDefault(); return LENH['Đổi giọng đọc'](); }
+  if (c && k === 'g') { e.preventDefault(); if (S.man === 'tudien') dungNgheThu(); return LENH['Đổi giọng đọc'](); }
   if (c && k === 'm') { e.preventDefault(); return LENH['Nghe mẫu giọng'](); }
   /* NĂM phím nữa cùng một họ với bốn phím trên: menu tự bày chúng ra mà không
      nhánh nào bắt, bấm không có gì xảy ra — đúng thứ KPI "không bày nút giả"
@@ -5215,7 +5218,7 @@ document.addEventListener('keydown', (e) => {
   if (c && e.key === '0') { e.preventDefault(); return LENH['Cỡ chữ gốc'](); }
   if (c && e.key === '/') { e.preventDefault(); return LENH['Danh sách phím tắt'](); }
   if (c && e.key === '.') { e.preventDefault(); return LENH['Dừng'](); }
-  if (c && k === 'k')     { e.preventDefault(); return LENH['Soát văn bản'](); }
+  if (c && k === 'k')     { e.preventDefault(); if (S.man === 'tudien') dungNgheThu(); return LENH['Soát văn bản'](); }
   if (c && e.shiftKey && k === 'l') { e.preventDefault(); return xoaDongTrang(); }
   /* Ctrl+A khi con trỏ ĐỨNG NGOÀI vùng chữ. Thiếu nhánh này thì nó rơi xuống mặc
      định của trình duyệt và bôi đen cả nhãn menu lẫn thanh trạng thái — trông
@@ -5240,9 +5243,11 @@ document.addEventListener('keydown', (e) => {
     moBao(`Tốc độ đọc: ${tocDoMoi >= 0 ? '+' : ''}${tocDoMoi}%`, 'Tốc độ giọng đọc');
     return;
   }
-  // Đứng ở công tắc gạt thì phím cách là gạt công tắc, không phải nghe bài.
+  /* Đứng ở công tắc gạt hay ở MỘT NÚT thì phím cách là bấm chính nó, không phải
+     nghe bài. Thiếu chốt này thì trong hộp hỏi "Xoá giọng?", Tab tới «Quay lại»
+     rồi bấm phím cách: không nút nào được chọn mà bài lại bắt đầu đọc sau lưng hộp. */
   if (e.key === ' ' && e.target && e.target.closest
-      && e.target.closest('[role=switch]')) return;
+      && e.target.closest('[role=switch], button, a[href], select, summary, [role=button], [role=menuitem]')) return;
   if (e.key === ' ') {
     e.preventDefault();
     if (S.view === 'dang_doc') return LENH['Tạm dừng']();

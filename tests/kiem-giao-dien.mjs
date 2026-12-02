@@ -1608,10 +1608,22 @@ console.log('\n--- Cài đặt và Từ điển: bấm thật, xem màn hình n�
   chay("S.man = 'caidat'; S.view = 'san_sang'");
   {
     let chan = false;
-    const nut = { closest: (s) => (s === '[role=switch]' ? {} : null), tagName: 'BUTTON' };
+    const nut = { closest: (s) => (s.split(',').some((x) => x.trim() === '[role=switch]') ? {} : null), tagName: 'BUTTON' };
     ctx.document.activeElement = nut;
     batSuKien.keydown({ key: ' ', target: nut, preventDefault() { chan = true; } });
-    ok(!chan && chay('S.view') === 'san_sang', 'phím cách ở công tắc không bị cướp thành Nghe');
+    ok(!chan && chay('S.view') === 'san_sang', 'phím cách ở công tắc không bị cướp thành Nghe');
+    // Nút thường (ví dụ «Quay lại» trong hộp hỏi) cũng vậy: phím cách là bấm nút ấy.
+    let chanNut = false;
+    const nutThuong = { closest: (s) => (s.split(',').some((x) => x.trim() === 'button') ? {} : null), tagName: 'BUTTON' };
+    ctx.document.activeElement = nutThuong;
+    batSuKien.keydown({ key: ' ', target: nutThuong, preventDefault() { chanNut = true; } });
+    ok(!chanNut && chay('S.view') === 'san_sang', 'phím cách ở một nút không bị cướp thành Nghe');
+    // Ngoài nút thì phím cách vẫn là phím nghe của cả cửa sổ (phải bị chặn mặc định).
+    let chanNgoai = false;
+    const nen = { closest: () => null, tagName: 'DIV' };
+    ctx.document.activeElement = nen;
+    batSuKien.keydown({ key: ' ', target: nen, preventDefault() { chanNgoai = true; } });
+    ok(chanNgoai, 'phím cách ngoài nút vẫn do cửa sổ xử lý');
   }
   chay("S.tuDienSua = { tuCu: '', tu: '', doc: '', loi: 'x' }");
   batSuKien.input({ target: { id: 'oDocMoi', value: 'y' } });

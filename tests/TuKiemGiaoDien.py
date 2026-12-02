@@ -369,7 +369,9 @@ def kich_ban(api):
     # đẻ tệp trong giong_rieng/). Chỉ kiểm nút có đường đi thật, và ba đường
     # tiến độ Python gọi ngược về có mặt — thiếu chúng thì bấm xong màn hình
     # đứng im, đúng lỗi đã vấp với ngheThuXong.
-    ok((chay_js(api, "document.querySelectorAll('[data-nhanbangiong]').length") or 0) == 1,
+    # Nay có HAI lối vào cùng một lệnh: nút trên thanh công cụ của màn và ô dấu
+    # cộng trong lưới thẻ. Cả hai mang data-nhanbangiong nên cùng một nhánh bấm.
+    ok((chay_js(api, "document.querySelectorAll('[data-nhanbangiong]').length") or 0) >= 1,
        "có ô Nhân bản giọng mới")
     for ten_ham in ("tienDoGiong", "giongXong", "giongLoi"):
         ok(chay_js(api, f"typeof window.gd.{ten_ham}") == "function",
